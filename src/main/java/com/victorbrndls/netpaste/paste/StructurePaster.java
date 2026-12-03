@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Coordinates Creative and Survival structure pasting with transactional network-first material extraction.
+ * Coordinates structure pasting with transactional network-first material extraction.
  */
 public final class StructurePaster {
     private static final int MAX_MISSING_CHAT_LINES = 10;
@@ -46,62 +46,6 @@ public final class StructurePaster {
         BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace, rotation);
         List<BlockState> palette = structure.rotatedPalette(rotation);
 
-        if (player.hasInfiniteMaterials()) {
-            pasteCreative(level, player, structure, rotation, origin, palette);
-            return;
-        }
-
-        pasteSurvival(level, player, toolStack, structure, rotation, origin, palette);
-    }
-
-    private static void pasteCreative(
-            ServerLevel level,
-            ServerPlayer player,
-            CopiedStructure structure,
-            Rotation rotation,
-            BlockPos origin,
-            List<BlockState> palette
-    ) {
-        int placed = 0;
-        int skipped = 0;
-
-        for (CopiedStructure.BlockEntry entry : structure.blocks()) {
-            if (entry.stateIndex() < 0 || entry.stateIndex() >= palette.size()) {
-                skipped++;
-                continue;
-            }
-            BlockPos targetPos = origin.offset(
-                    structure.rotatedX(entry.x(), entry.z(), rotation),
-                    entry.y(),
-                    structure.rotatedZ(entry.x(), entry.z(), rotation)
-            );
-            if (!level.isInWorldBounds(targetPos) || !level.getBlockState(targetPos).canBeReplaced()) {
-                skipped++;
-                continue;
-            }
-            if (level.setBlock(targetPos, palette.get(entry.stateIndex()), Block.UPDATE_ALL)) {
-                placed++;
-            } else {
-                skipped++;
-            }
-        }
-
-        if (skipped == 0) {
-            player.sendOverlayMessage(Component.translatable("message.netpaste.pasted", placed).withStyle(ChatFormatting.GREEN));
-        } else {
-            player.sendOverlayMessage(Component.translatable("message.netpaste.pasted_partial", placed, skipped).withStyle(ChatFormatting.YELLOW));
-        }
-    }
-
-    private static void pasteSurvival(
-            ServerLevel level,
-            ServerPlayer player,
-            ItemStack toolStack,
-            CopiedStructure structure,
-            Rotation rotation,
-            BlockPos origin,
-            List<BlockState> palette
-    ) {
         List<CandidatePlacement> candidates = new ArrayList<>();
         Map<BlockPos, BlockState> candidateBlocks = new LinkedHashMap<>();
         int skipped = 0;

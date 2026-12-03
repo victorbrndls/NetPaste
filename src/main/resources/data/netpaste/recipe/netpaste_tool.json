@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "D": "minecraft:diamond",
+    "E": "minecraft:ender_pearl",
+    "G": "minecraft:gold_ingot",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " RD",
+    "IER",
+    "GI "
+  ],
+  "result": {
+    "id": "netpaste:netpaste_tool"
+  }
+}
