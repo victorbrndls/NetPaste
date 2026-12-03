@@ -1,13 +1,13 @@
 package com.victorbrndls.netpaste.item;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.paste.StructurePaster;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
 import com.victorbrndls.netpaste.storage.LinkedNetwork;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult;
 import com.victorbrndls.netpaste.storage.NetworkProviderType;
 import com.victorbrndls.netpaste.storage.StorageNetworkManager;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -29,9 +30,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -109,7 +108,9 @@ public class NetPasteToolItem extends Item {
     ) {
         CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
         if (structure != null) {
-            pasteStructure(level, player, structure, getRotation(stack), clickedPos, clickedFace);
+            if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+                StructurePaster.paste(serverLevel, serverPlayer, stack, structure, getRotation(stack), clickedPos, clickedFace);
+            }
             return;
         }
 
@@ -291,47 +292,6 @@ public class NetPasteToolItem extends Item {
                 "message.netpaste.copied",
                 structure.blockCount(), size.getX(), size.getY(), size.getZ()
         ).withStyle(ChatFormatting.GREEN));
-    }
-
-    private static void pasteStructure(
-            Level level,
-            Player player,
-            CopiedStructure structure,
-            Rotation rotation,
-            BlockPos clickedPos,
-            Direction clickedFace
-    ) {
-        BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace, rotation);
-        List<BlockState> palette = structure.rotatedPalette(rotation);
-        int placed = 0;
-        int skipped = 0;
-
-        for (CopiedStructure.BlockEntry entry : structure.blocks()) {
-            if (entry.stateIndex() < 0 || entry.stateIndex() >= palette.size()) {
-                skipped++;
-                continue;
-            }
-            BlockPos targetPos = origin.offset(
-                    structure.rotatedX(entry.x(), entry.z(), rotation),
-                    entry.y(),
-                    structure.rotatedZ(entry.x(), entry.z(), rotation)
-            );
-            if (!level.isInWorldBounds(targetPos) || !level.getBlockState(targetPos).canBeReplaced()) {
-                skipped++;
-                continue;
-            }
-            if (level.setBlock(targetPos, palette.get(entry.stateIndex()), Block.UPDATE_ALL)) {
-                placed++;
-            } else {
-                skipped++;
-            }
-        }
-
-        if (skipped == 0) {
-            player.sendOverlayMessage(Component.translatable("message.netpaste.pasted", placed).withStyle(ChatFormatting.GREEN));
-        } else {
-            player.sendOverlayMessage(Component.translatable("message.netpaste.pasted_partial", placed, skipped).withStyle(ChatFormatting.YELLOW));
-        }
     }
 
     private static void clearTool(ItemStack stack, Player player) {

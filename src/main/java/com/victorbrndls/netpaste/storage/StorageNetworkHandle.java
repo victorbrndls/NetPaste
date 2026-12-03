@@ -1,6 +1,8 @@
 package com.victorbrndls.netpaste.storage;
 
 import net.minecraft.core.GlobalPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 
 /**
  * Validated live handle to a linked storage network.
@@ -9,4 +11,18 @@ public interface StorageNetworkHandle {
     NetworkProviderType type();
 
     GlobalPos anchorPos();
+
+    /**
+     * Extracts up to {@code amount} plain items matching {@code item} (default data components).
+     *
+     * @return the actual number of items extracted (or extractable when {@code simulate} is true)
+     */
+    long extractItem(Item item, long amount, ServerPlayer player, boolean simulate);
+
+    /**
+     * Inserts up to {@code amount} plain items matching {@code item} into the network.
+     *
+     * @return the actual number of items accepted (or acceptable when {@code simulate} is true)
+     */
+    long insertItem(Item item, long amount, ServerPlayer player, boolean simulate);
 }
