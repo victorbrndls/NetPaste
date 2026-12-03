@@ -2,6 +2,7 @@ package com.victorbrndls.netpaste.registry;
 
 import com.victorbrndls.netpaste.NetPaste;
 import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.storage.LinkedNetwork;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -30,6 +31,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.register("paste_rotation", () -> DataComponentType.<Rotation>builder()
                     .persistent(Rotation.CODEC)
                     .networkSynchronized(Rotation.STREAM_CODEC)
+                    .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LinkedNetwork>> LINKED_NETWORK =
+            DATA_COMPONENTS.register("linked_network", () -> DataComponentType.<LinkedNetwork>builder()
+                    .persistent(LinkedNetwork.CODEC)
+                    .networkSynchronized(LinkedNetwork.STREAM_CODEC)
                     .build());
 
     private ModDataComponents() {}

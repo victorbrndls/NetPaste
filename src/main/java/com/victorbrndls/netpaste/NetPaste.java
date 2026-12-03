@@ -5,6 +5,7 @@ import com.victorbrndls.netpaste.network.ModNetworking;
 import com.victorbrndls.netpaste.registry.ModCreativeTabs;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
+import com.victorbrndls.netpaste.storage.StorageNetworkManager;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -21,6 +22,7 @@ public class NetPaste {
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModNetworking.register(modEventBus);
+        modEventBus.addListener(StorageNetworkManager::init);
         LOGGER.info("NetPaste initialized");
     }
 

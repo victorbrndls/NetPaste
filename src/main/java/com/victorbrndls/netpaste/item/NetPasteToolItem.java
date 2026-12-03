@@ -3,7 +3,12 @@ package com.victorbrndls.netpaste.item;
 import com.victorbrndls.netpaste.data.CopiedStructure;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
+import com.victorbrndls.netpaste.storage.LinkedNetwork;
+import com.victorbrndls.netpaste.storage.NetworkAccessResult;
+import com.victorbrndls.netpaste.storage.NetworkProviderType;
+import com.victorbrndls.netpaste.storage.StorageNetworkManager;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -11,6 +16,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -50,6 +58,9 @@ public class NetPasteToolItem extends Item {
         }
 
         if (player.isShiftKeyDown()) {
+            if (tryLinkNetwork(level, player, stack, context.getClickedPos(), context.getClickedFace())) {
+                return InteractionResult.SUCCESS_SERVER;
+            }
             clearTool(stack, player);
             return InteractionResult.SUCCESS_SERVER;
         }
@@ -120,6 +131,8 @@ public class NetPasteToolItem extends Item {
             Consumer<Component> builder,
             TooltipFlag tooltipFlag
     ) {
+        appendNetworkTooltip(stack, builder);
+
         CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
         if (structure != null) {
             Vec3i size = structure.size();
@@ -150,6 +163,81 @@ public class NetPasteToolItem extends Item {
         }
 
         builder.accept(Component.translatable("tooltip.netpaste.idle").withStyle(ChatFormatting.GRAY));
+    }
+
+    private static void appendNetworkTooltip(ItemStack stack, Consumer<Component> builder) {
+        LinkedNetwork linked = stack.get(ModDataComponents.LINKED_NETWORK);
+        if (linked != null) {
+            BlockPos pos = linked.pos().pos();
+            if (linked.pos().dimension().equals(Level.OVERWORLD)) {
+                builder.accept(Component.translatable(
+                        "tooltip.netpaste.linked",
+                        linked.type().displayName(),
+                        pos.getX(), pos.getY(), pos.getZ()
+                ).withStyle(ChatFormatting.GREEN));
+            } else {
+                builder.accept(Component.translatable(
+                        "tooltip.netpaste.linked_dim",
+                        linked.type().displayName(),
+                        pos.getX(), pos.getY(), pos.getZ(),
+                        linked.pos().dimension().identifier().toString()
+                ).withStyle(ChatFormatting.GREEN));
+            }
+        } else {
+            builder.accept(Component.translatable("tooltip.netpaste.unlinked").withStyle(ChatFormatting.RED));
+            if (StorageNetworkManager.hasAnyProvider()) {
+                builder.accept(Component.translatable("tooltip.netpaste.link_hint").withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
+    }
+
+    private static boolean tryLinkNetwork(
+            Level level,
+            Player player,
+            ItemStack stack,
+            BlockPos clickedPos,
+            Direction clickedFace
+    ) {
+        Optional<NetworkProviderType> providerOpt =
+                StorageNetworkManager.findLinkableProvider(level, clickedPos, clickedFace);
+        if (providerOpt.isEmpty()) {
+            return false;
+        }
+
+        NetworkProviderType provider = providerOpt.get();
+        stack.set(
+                ModDataComponents.LINKED_NETWORK.get(),
+                new LinkedNetwork(provider, GlobalPos.of(level.dimension(), clickedPos))
+        );
+        level.playSound(
+                null,
+                player.getX(),
+                player.getY(),
+                player.getZ(),
+                SoundEvents.EXPERIENCE_ORB_PICKUP,
+                SoundSource.PLAYERS,
+                0.5F,
+                1.1F
+        );
+
+        if (player instanceof ServerPlayer serverPlayer) {
+            NetworkAccessResult status = StorageNetworkManager.resolve(stack, serverPlayer);
+            if (status instanceof NetworkAccessResult.Connected) {
+                player.sendOverlayMessage(Component.translatable(
+                        "message.netpaste.linked",
+                        provider.displayName(),
+                        clickedPos.getX(), clickedPos.getY(), clickedPos.getZ()
+                ).withStyle(ChatFormatting.GREEN));
+            } else if (status instanceof NetworkAccessResult.Failed failed) {
+                player.sendOverlayMessage(Component.translatable(
+                        "message.netpaste.linked_warning",
+                        provider.displayName(),
+                        clickedPos.getX(), clickedPos.getY(), clickedPos.getZ(),
+                        failed.reason().message()
+                ).withStyle(ChatFormatting.YELLOW));
+            }
+        }
+        return true;
     }
 
     private static void setFirstCorner(

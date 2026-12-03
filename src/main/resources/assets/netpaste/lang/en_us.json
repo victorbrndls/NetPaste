@@ -5,6 +5,20 @@
   "key.category.netpaste.general": "NetPaste",
   "key.netpaste.rotate": "Rotate Preview",
 
+  "network.netpaste.provider.ae2": "AE2",
+  "network.netpaste.provider.refinedstorage": "Refined Storage",
+
+  "message.netpaste.linked": "Linked to %s network at (%s, %s, %s)",
+  "message.netpaste.linked_warning": "Linked to %s network at (%s, %s, %s) — %s",
+  "message.netpaste.network.not_linked": "Not linked to a storage network",
+  "message.netpaste.network.mod_not_loaded": "Storage mod is not installed",
+  "message.netpaste.network.dimension_missing": "Linked dimension not found",
+  "message.netpaste.network.chunk_unloaded": "Linked chunk is not loaded",
+  "message.netpaste.network.node_missing": "Linked network block is missing",
+  "message.netpaste.network.offline": "Network is offline or unpowered",
+  "message.netpaste.network.out_of_range": "Out of wireless range",
+  "message.netpaste.network.no_permission": "No permission to access this network",
+
   "message.netpaste.corner1_set": "First corner set at (%s, %s, %s)",
   "message.netpaste.corner1_reset_dimension": "Changed dimension — first corner reset to (%s, %s, %s)",
   "message.netpaste.copied": "Copied %s blocks (%sx%sx%s)",
@@ -16,6 +30,10 @@
   "message.netpaste.cleared": "Cleared NetPaste selection",
   "message.netpaste.nothing_to_clear": "Nothing to clear",
 
+  "tooltip.netpaste.linked": "Linked: %s (%s, %s, %s)",
+  "tooltip.netpaste.linked_dim": "Linked: %s (%s, %s, %s) [%s]",
+  "tooltip.netpaste.unlinked": "Network: Unlinked",
+  "tooltip.netpaste.link_hint": "Shift + Right-click a Controller or Wireless AP to link",
   "tooltip.netpaste.idle": "Right-click a block to set the first corner",
   "tooltip.netpaste.corner1": "First corner: (%s, %s, %s)",
   "tooltip.netpaste.corner1_hint": "Right-click another block to copy",
