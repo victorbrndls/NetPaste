@@ -1,0 +1,26 @@
+package com.victorbrndls.netpaste;
+
+import com.mojang.logging.LogUtils;
+import com.victorbrndls.netpaste.registry.ModCreativeTabs;
+import com.victorbrndls.netpaste.registry.ModItems;
+import net.minecraft.resources.Identifier;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import org.slf4j.Logger;
+
+@Mod(NetPaste.MOD_ID)
+public class NetPaste {
+    public static final String MOD_ID = "netpaste";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public NetPaste(IEventBus modEventBus, ModContainer modContainer) {
+        ModItems.register(modEventBus);
+        ModCreativeTabs.register(modEventBus);
+        LOGGER.info("NetPaste initialized");
+    }
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+}
