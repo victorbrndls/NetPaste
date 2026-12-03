@@ -88,14 +88,26 @@ public record CopiedStructure(Vec3i size, List<BlockState> palette, List<BlockEn
 
     /**
      * Computes the world origin for pasting under the given horizontal rotation so the structure
-     * sits flush against the clicked block face.
+     * sits flush against the clicked block face and centered along the two tangent axes.
      */
     public BlockPos computePasteOrigin(BlockPos clickedPos, Direction clickedFace, Rotation rotation) {
         Vec3i rSize = rotatedSize(rotation);
         BlockPos base = clickedPos.relative(clickedFace);
-        int offsetX = clickedFace == Direction.WEST ? -(rSize.getX() - 1) : 0;
-        int offsetY = clickedFace == Direction.DOWN ? -(rSize.getY() - 1) : 0;
-        int offsetZ = clickedFace == Direction.NORTH ? -(rSize.getZ() - 1) : 0;
+        int offsetX = switch (clickedFace) {
+            case EAST -> 0;
+            case WEST -> -(rSize.getX() - 1);
+            default -> -(rSize.getX() / 2);
+        };
+        int offsetY = switch (clickedFace) {
+            case UP -> 0;
+            case DOWN -> -(rSize.getY() - 1);
+            default -> -(rSize.getY() / 2);
+        };
+        int offsetZ = switch (clickedFace) {
+            case SOUTH -> 0;
+            case NORTH -> -(rSize.getZ() - 1);
+            default -> -(rSize.getZ() / 2);
+        };
         return base.offset(offsetX, offsetY, offsetZ);
     }
 
