@@ -14,6 +14,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -82,11 +83,65 @@ public record CopiedStructure(Vec3i size, List<BlockState> palette, List<BlockEn
      * Computes the world origin for pasting so the structure sits flush against the clicked block face.
      */
     public BlockPos computePasteOrigin(BlockPos clickedPos, Direction clickedFace) {
+        return computePasteOrigin(clickedPos, clickedFace, Rotation.NONE);
+    }
+
+    /**
+     * Computes the world origin for pasting under the given horizontal rotation so the structure
+     * sits flush against the clicked block face.
+     */
+    public BlockPos computePasteOrigin(BlockPos clickedPos, Direction clickedFace, Rotation rotation) {
+        Vec3i rSize = rotatedSize(rotation);
         BlockPos base = clickedPos.relative(clickedFace);
-        int offsetX = clickedFace == Direction.WEST ? -(size.getX() - 1) : 0;
-        int offsetY = clickedFace == Direction.DOWN ? -(size.getY() - 1) : 0;
-        int offsetZ = clickedFace == Direction.NORTH ? -(size.getZ() - 1) : 0;
+        int offsetX = clickedFace == Direction.WEST ? -(rSize.getX() - 1) : 0;
+        int offsetY = clickedFace == Direction.DOWN ? -(rSize.getY() - 1) : 0;
+        int offsetZ = clickedFace == Direction.NORTH ? -(rSize.getZ() - 1) : 0;
         return base.offset(offsetX, offsetY, offsetZ);
+    }
+
+    /**
+     * Returns the dimensions of this structure after applying the given horizontal rotation.
+     */
+    public Vec3i rotatedSize(Rotation rotation) {
+        return switch (rotation) {
+            case CLOCKWISE_90, COUNTERCLOCKWISE_90 -> new Vec3i(size.getZ(), size.getY(), size.getX());
+            default -> size;
+        };
+    }
+
+    /**
+     * Transforms a local X/Z coordinate into the rotated X coordinate in {@code [0, rotatedSize.x)}.
+     */
+    public int rotatedX(int x, int z, Rotation rotation) {
+        return switch (rotation) {
+            case NONE -> x;
+            case CLOCKWISE_90 -> (size.getZ() - 1) - z;
+            case CLOCKWISE_180 -> (size.getX() - 1) - x;
+            case COUNTERCLOCKWISE_90 -> z;
+        };
+    }
+
+    /**
+     * Transforms a local X/Z coordinate into the rotated Z coordinate in {@code [0, rotatedSize.z)}.
+     */
+    public int rotatedZ(int x, int z, Rotation rotation) {
+        return switch (rotation) {
+            case NONE -> z;
+            case CLOCKWISE_90 -> x;
+            case CLOCKWISE_180 -> (size.getZ() - 1) - z;
+            case COUNTERCLOCKWISE_90 -> (size.getX() - 1) - x;
+        };
+    }
+
+    /**
+     * Returns the palette with every block state rotated by {@code rotation}.
+     */
+    @SuppressWarnings("deprecation")
+    public List<BlockState> rotatedPalette(Rotation rotation) {
+        if (rotation == Rotation.NONE) {
+            return palette;
+        }
+        return palette.stream().map(state -> state.rotate(rotation)).toList();
     }
 
     /**

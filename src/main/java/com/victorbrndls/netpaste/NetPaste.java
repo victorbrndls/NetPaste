@@ -1,6 +1,7 @@
 package com.victorbrndls.netpaste;
 
 import com.mojang.logging.LogUtils;
+import com.victorbrndls.netpaste.network.ModNetworking;
 import com.victorbrndls.netpaste.registry.ModCreativeTabs;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
@@ -19,6 +20,7 @@ public class NetPaste {
         ModDataComponents.register(modEventBus);
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
+        ModNetworking.register(modEventBus);
         LOGGER.info("NetPaste initialized");
     }
 

@@ -2,6 +2,7 @@ package com.victorbrndls.netpaste.item;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
+import com.victorbrndls.netpaste.registry.ModItems;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -20,6 +21,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class NetPasteToolItem extends Item {
@@ -50,7 +52,7 @@ public class NetPasteToolItem extends Item {
         BlockPos clickedPos = context.getClickedPos();
         CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
         if (structure != null) {
-            pasteStructure(level, player, structure, clickedPos, context.getClickedFace());
+            pasteStructure(level, player, structure, getRotation(stack), clickedPos, context.getClickedFace());
             return InteractionResult.SUCCESS_SERVER;
         }
 
@@ -92,7 +94,12 @@ public class NetPasteToolItem extends Item {
                     "tooltip.netpaste.copied",
                     size.getX(), size.getY(), size.getZ(), structure.blockCount()
             ).withStyle(ChatFormatting.GREEN));
+            builder.accept(Component.translatable(
+                    "tooltip.netpaste.rotation",
+                    rotationDegrees(getRotation(stack))
+            ).withStyle(ChatFormatting.AQUA));
             builder.accept(Component.translatable("tooltip.netpaste.copied_hint").withStyle(ChatFormatting.GRAY));
+            builder.accept(Component.translatable("tooltip.netpaste.rotate_hint").withStyle(ChatFormatting.GRAY));
             builder.accept(Component.translatable("tooltip.netpaste.clear_hint").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
@@ -155,6 +162,7 @@ public class NetPasteToolItem extends Item {
         }
 
         stack.remove(ModDataComponents.SELECTION_START.get());
+        stack.remove(ModDataComponents.PASTE_ROTATION.get());
         stack.set(ModDataComponents.COPIED_STRUCTURE.get(), structure);
 
         Vec3i size = structure.size();
@@ -168,11 +176,12 @@ public class NetPasteToolItem extends Item {
             Level level,
             Player player,
             CopiedStructure structure,
+            Rotation rotation,
             BlockPos clickedPos,
             Direction clickedFace
     ) {
-        BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace);
-        List<BlockState> palette = structure.palette();
+        BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace, rotation);
+        List<BlockState> palette = structure.rotatedPalette(rotation);
         int placed = 0;
         int skipped = 0;
 
@@ -181,7 +190,11 @@ public class NetPasteToolItem extends Item {
                 skipped++;
                 continue;
             }
-            BlockPos targetPos = origin.offset(entry.x(), entry.y(), entry.z());
+            BlockPos targetPos = origin.offset(
+                    structure.rotatedX(entry.x(), entry.z(), rotation),
+                    entry.y(),
+                    structure.rotatedZ(entry.x(), entry.z(), rotation)
+            );
             if (!level.isInWorldBounds(targetPos) || !level.getBlockState(targetPos).canBeReplaced()) {
                 skipped++;
                 continue;
@@ -203,11 +216,40 @@ public class NetPasteToolItem extends Item {
     private static void clearTool(ItemStack stack, Player player) {
         boolean removedStart = stack.remove(ModDataComponents.SELECTION_START.get()) != null;
         boolean removedStructure = stack.remove(ModDataComponents.COPIED_STRUCTURE.get()) != null;
+        stack.remove(ModDataComponents.PASTE_ROTATION.get());
 
         if (removedStart || removedStructure) {
             player.sendOverlayMessage(Component.translatable("message.netpaste.cleared").withStyle(ChatFormatting.YELLOW));
         } else {
             player.sendOverlayMessage(Component.translatable("message.netpaste.nothing_to_clear").withStyle(ChatFormatting.GRAY));
         }
+    }
+
+    public static Rotation getRotation(ItemStack stack) {
+        return stack.getOrDefault(ModDataComponents.PASTE_ROTATION, Rotation.NONE);
+    }
+
+    public static int rotationDegrees(Rotation rotation) {
+        return switch (rotation) {
+            case NONE -> 0;
+            case CLOCKWISE_90 -> 90;
+            case CLOCKWISE_180 -> 180;
+            case COUNTERCLOCKWISE_90 -> 270;
+        };
+    }
+
+    /**
+     * Returns the NetPaste Tool held in the player's main hand or offhand, or {@link ItemStack#EMPTY}.
+     */
+    public static ItemStack findHeldTool(Player player) {
+        ItemStack mainHand = player.getMainHandItem();
+        if (mainHand.is(ModItems.NETPASTE_TOOL)) {
+            return mainHand;
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (offhand.is(ModItems.NETPASTE_TOOL)) {
+            return offhand;
+        }
+        return ItemStack.EMPTY;
     }
 }

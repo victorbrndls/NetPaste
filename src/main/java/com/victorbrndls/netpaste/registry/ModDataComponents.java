@@ -5,6 +5,7 @@ import com.victorbrndls.netpaste.data.CopiedStructure;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -23,6 +24,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.register("copied_structure", () -> DataComponentType.<CopiedStructure>builder()
                     .persistent(CopiedStructure.CODEC)
                     .networkSynchronized(CopiedStructure.STREAM_CODEC)
+                    .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Rotation>> PASTE_ROTATION =
+            DATA_COMPONENTS.register("paste_rotation", () -> DataComponentType.<Rotation>builder()
+                    .persistent(Rotation.CODEC)
+                    .networkSynchronized(Rotation.STREAM_CODEC)
                     .build());
 
     private ModDataComponents() {}
