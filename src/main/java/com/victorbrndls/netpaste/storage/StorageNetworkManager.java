@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Central registry and dispatch for optional storage network integrations.
@@ -57,7 +58,10 @@ public final class StorageNetworkManager {
     }
 
     public static NetworkAccessResult resolve(ItemStack stack, ServerPlayer player) {
-        LinkedNetwork linked = stack.get(ModDataComponents.LINKED_NETWORK);
+        return resolve(stack.get(ModDataComponents.LINKED_NETWORK), player);
+    }
+
+    public static NetworkAccessResult resolve(@Nullable LinkedNetwork linked, ServerPlayer player) {
         if (linked == null) {
             return new NetworkAccessResult.Failed(NetworkAccessResult.FailureReason.NOT_LINKED);
         }

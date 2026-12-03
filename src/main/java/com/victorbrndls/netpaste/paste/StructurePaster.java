@@ -1,6 +1,8 @@
 package com.victorbrndls.netpaste.paste;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.registry.ModDataComponents;
+import com.victorbrndls.netpaste.storage.LinkedNetwork;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult.FailureReason;
 import com.victorbrndls.netpaste.storage.StorageNetworkHandle;
@@ -197,7 +199,12 @@ public final class StructurePaster {
         }
 
         if (!missingItems.isEmpty()) {
-            reportMissingMaterials(player, missingItems, networkFailure);
+            LinkedNetwork linkedNetwork = toolStack.get(ModDataComponents.LINKED_NETWORK);
+            if (networkHandle != null && linkedNetwork != null) {
+                AutocraftQueueManager.handleMissingMaterials(level, player, linkedNetwork, networkHandle, missingItems);
+            } else {
+                reportMissingMaterials(player, missingItems, networkFailure);
+            }
             return;
         }
 
@@ -296,7 +303,7 @@ public final class StructurePaster {
         }
     }
 
-    private static void reportMissingMaterials(
+    static void reportMissingMaterials(
             ServerPlayer player,
             List<MissingItem> missingItems,
             @Nullable FailureReason networkFailure
@@ -428,5 +435,5 @@ public final class StructurePaster {
 
     private record PlannedPlacement(BlockPos pos, BlockState sanitizedState, Map<Item, Integer> cost) {}
 
-    private record MissingItem(Item item, int needed, int available, int missing) {}
+    record MissingItem(Item item, int needed, int available, int missing) {}
 }

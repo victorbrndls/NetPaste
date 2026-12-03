@@ -1,6 +1,7 @@
 package com.victorbrndls.netpaste.item;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.paste.AutocraftQueueManager;
 import com.victorbrndls.netpaste.paste.StructurePaster;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
@@ -298,9 +299,22 @@ public class NetPasteToolItem extends Item {
         boolean removedStart = stack.remove(ModDataComponents.SELECTION_START.get()) != null;
         boolean removedStructure = stack.remove(ModDataComponents.COPIED_STRUCTURE.get()) != null;
         stack.remove(ModDataComponents.PASTE_ROTATION.get());
+        int cancelledCrafts = !player.level().isClientSide()
+                ? AutocraftQueueManager.cancelPlayerQueues(player.getUUID())
+                : 0;
 
-        if (removedStart || removedStructure) {
+        if ((removedStart || removedStructure) && cancelledCrafts > 0) {
+            player.sendOverlayMessage(Component.translatable(
+                    "message.netpaste.cleared_with_crafts",
+                    cancelledCrafts
+            ).withStyle(ChatFormatting.YELLOW));
+        } else if (removedStart || removedStructure) {
             player.sendOverlayMessage(Component.translatable("message.netpaste.cleared").withStyle(ChatFormatting.YELLOW));
+        } else if (cancelledCrafts > 0) {
+            player.sendOverlayMessage(Component.translatable(
+                    "message.netpaste.autocraft.cancelled",
+                    cancelledCrafts
+            ).withStyle(ChatFormatting.YELLOW));
         } else {
             player.sendOverlayMessage(Component.translatable("message.netpaste.nothing_to_clear").withStyle(ChatFormatting.GRAY));
         }

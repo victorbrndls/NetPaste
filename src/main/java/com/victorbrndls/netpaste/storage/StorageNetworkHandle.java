@@ -1,6 +1,7 @@
 package com.victorbrndls.netpaste.storage;
 
 import net.minecraft.core.GlobalPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 
@@ -25,4 +26,35 @@ public interface StorageNetworkHandle {
      * @return the actual number of items accepted (or acceptable when {@code simulate} is true)
      */
     long insertItem(Item item, long amount, ServerPlayer player, boolean simulate);
+
+    /**
+     * Returns whether {@code player} is permitted to start autocrafting jobs on this network.
+     */
+    boolean hasAutocraftingPermission(ServerPlayer player);
+
+    /**
+     * Returns whether this network has at least one pattern outputting {@code item}.
+     */
+    boolean isCraftable(Item item);
+
+    /**
+     * Returns the total amount of {@code item} currently being crafted as top-level active jobs/tasks.
+     */
+    long getCurrentlyCraftingAmount(Item item);
+
+    /**
+     * Returns whether the network currently has capacity to start a job requiring at least {@code minBytes}.
+     */
+    boolean hasIdleCraftingCapacity(ServerPlayer player, long minBytes);
+
+    /**
+     * Returns whether a recently started craft identified by {@code settleToken} has not yet extracted its
+     * initial ingredients from network storage.
+     */
+    boolean isCraftSettling(Object settleToken);
+
+    /**
+     * Begins asynchronously calculating a crafting plan for {@code amount} of {@code item}.
+     */
+    PendingCraftCalculation beginCraftCalculation(ServerLevel level, ServerPlayer player, Item item, long amount);
 }

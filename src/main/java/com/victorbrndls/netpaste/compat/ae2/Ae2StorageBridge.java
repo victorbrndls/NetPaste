@@ -5,6 +5,7 @@ import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IInWorldGridNodeHost;
+import appeng.api.networking.security.IActionHost;
 import appeng.blockentity.networking.ControllerBlockEntity;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult.FailureReason;
@@ -50,7 +51,8 @@ public final class Ae2StorageBridge implements StorageNetworkBridge {
             return new NetworkAccessResult.Failed(FailureReason.NODE_MISSING);
         }
 
-        IGrid grid = resolveGrid(linkedLevel, pos.pos(), be);
+        IGridNode node = resolveGridNode(linkedLevel, pos.pos(), be);
+        IGrid grid = node != null ? node.getGrid() : null;
         if (grid == null) {
             return new NetworkAccessResult.Failed(FailureReason.NODE_MISSING);
         }
@@ -63,7 +65,7 @@ public final class Ae2StorageBridge implements StorageNetworkBridge {
             return new NetworkAccessResult.Failed(FailureReason.OUT_OF_RANGE);
         }
 
-        return new NetworkAccessResult.Connected(new Ae2NetworkHandle(grid, pos));
+        return new NetworkAccessResult.Connected(new Ae2NetworkHandle(grid, node, pos));
     }
 
     private static boolean isValidAnchor(@Nullable BlockEntity be) {
@@ -71,9 +73,12 @@ public final class Ae2StorageBridge implements StorageNetworkBridge {
     }
 
     @Nullable
-    private static IGrid resolveGrid(ServerLevel level, BlockPos pos, BlockEntity be) {
-        if (be instanceof IWirelessAccessPoint wap) {
-            return wap.getGrid();
+    private static IGridNode resolveGridNode(ServerLevel level, BlockPos pos, BlockEntity be) {
+        if (be instanceof IActionHost actionHost) {
+            IGridNode node = actionHost.getActionableNode();
+            if (node != null) {
+                return node;
+            }
         }
         IInWorldGridNodeHost host = GridHelper.getNodeHost(level, pos);
         if (host == null) {
@@ -81,12 +86,12 @@ public final class Ae2StorageBridge implements StorageNetworkBridge {
         }
         IGridNode node = host.getGridNode(null);
         if (node != null) {
-            return node.getGrid();
+            return node;
         }
         for (Direction direction : Direction.values()) {
             node = host.getGridNode(direction);
             if (node != null) {
-                return node.getGrid();
+                return node;
             }
         }
         return null;
