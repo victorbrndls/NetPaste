@@ -10,23 +10,6 @@ A Minecraft mod that adds a multiblock copy/paste tool linked directly to your *
 - **Survival Material Extraction:** Pulls required blocks from the linked network first, falling back to your player inventory, with transactional rollback and refunds if extraction or placement fails.
 - **Autocrafting Job Queueing:** Automatically checks and queues autocrafting jobs for missing materials on both AE2 and Refined Storage—including an overflow queue that submits remaining AE2 jobs as Crafting CPUs free up, cancellable via `/netpaste cancel`.
 
-## Crafting Recipe
-
-Craft the **NetPaste Tool** in a Crafting Table using:
-
-- `1×` Diamond
-- `1×` Ender Pearl
-- `2×` Redstone
-- `2×` Iron Ingot
-- `1×` Gold Ingot
-
-```text
-[   ] [ R ] [ D ]
-[ I ] [ E ] [ R ]
-[ G ] [ I ] [   ]
-```
-*(R = Redstone, D = Diamond, I = Iron Ingot, E = Ender Pearl, G = Gold Ingot)*
-
 ## Controls & Usage
 
 - **`Shift + Right-click` Controller / Wireless Access Point / Wireless Transmitter:** Link the tool to an AE2 or Refined Storage network.
@@ -51,4 +34,3 @@ Craft the **NetPaste Tool** in a Crafting Table using:
 ## Notes & Known Limitations
 
 - **Block states only:** Copies `BlockState` data only; `BlockEntity` NBT/configurations and AE2 multiparts/cables are not copied.
-- **Planned / not yet implemented:** Structure mirroring and automatic placement once queued autocrafting jobs finish (currently, re-click to paste after crafting completes).
