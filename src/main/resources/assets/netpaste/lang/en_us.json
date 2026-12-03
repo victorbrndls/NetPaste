@@ -1,4 +1,21 @@
 {
   "itemGroup.netpaste.main": "NetPaste",
-  "item.netpaste.netpaste_tool": "NetPaste Tool"
+  "item.netpaste.netpaste_tool": "NetPaste Tool",
+
+  "message.netpaste.corner1_set": "First corner set at (%s, %s, %s)",
+  "message.netpaste.corner1_reset_dimension": "Changed dimension — first corner reset to (%s, %s, %s)",
+  "message.netpaste.copied": "Copied %s blocks (%sx%sx%s)",
+  "message.netpaste.copy_empty": "No blocks to copy in selection",
+  "message.netpaste.selection_too_large": "Selection too large (max %s per axis, %s volume)",
+  "message.netpaste.pasted": "Pasted %s blocks",
+  "message.netpaste.pasted_partial": "Pasted %s blocks (%s blocked)",
+  "message.netpaste.cleared": "Cleared NetPaste selection",
+  "message.netpaste.nothing_to_clear": "Nothing to clear",
+
+  "tooltip.netpaste.idle": "Right-click a block to set the first corner",
+  "tooltip.netpaste.corner1": "First corner: (%s, %s, %s)",
+  "tooltip.netpaste.corner1_hint": "Right-click another block to copy",
+  "tooltip.netpaste.copied": "Copied: %sx%sx%s (%s blocks)",
+  "tooltip.netpaste.copied_hint": "Right-click a block to paste",
+  "tooltip.netpaste.clear_hint": "Shift + Right-click to clear"
 }

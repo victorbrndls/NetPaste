@@ -2,6 +2,7 @@ package com.victorbrndls.netpaste;
 
 import com.mojang.logging.LogUtils;
 import com.victorbrndls.netpaste.registry.ModCreativeTabs;
+import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
@@ -15,6 +16,7 @@ public class NetPaste {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public NetPaste(IEventBus modEventBus, ModContainer modContainer) {
+        ModDataComponents.register(modEventBus);
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         LOGGER.info("NetPaste initialized");

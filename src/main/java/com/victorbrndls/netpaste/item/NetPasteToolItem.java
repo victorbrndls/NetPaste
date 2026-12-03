@@ -1,9 +1,213 @@
 package com.victorbrndls.netpaste.item;
 
+import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.registry.ModDataComponents;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class NetPasteToolItem extends Item {
+    public static final int MAX_AXIS_SIZE = 64;
+    public static final int MAX_VOLUME = 32_768;
+
     public NetPasteToolItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null) {
+            return InteractionResult.PASS;
+        }
+
+        Level level = context.getLevel();
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+
+        if (player.isShiftKeyDown()) {
+            clearTool(stack, player);
+            return InteractionResult.SUCCESS_SERVER;
+        }
+
+        BlockPos clickedPos = context.getClickedPos();
+        CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
+        if (structure != null) {
+            pasteStructure(level, player, structure, clickedPos, context.getClickedFace());
+            return InteractionResult.SUCCESS_SERVER;
+        }
+
+        GlobalPos start = stack.get(ModDataComponents.SELECTION_START);
+        if (start != null) {
+            handleSecondCorner(level, player, stack, start, clickedPos);
+            return InteractionResult.SUCCESS_SERVER;
+        }
+
+        setFirstCorner(level, player, stack, clickedPos, "message.netpaste.corner1_set", ChatFormatting.AQUA);
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (!player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        clearTool(player.getItemInHand(hand), player);
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void appendHoverText(
+            ItemStack stack,
+            Item.TooltipContext context,
+            TooltipDisplay display,
+            Consumer<Component> builder,
+            TooltipFlag tooltipFlag
+    ) {
+        CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
+        if (structure != null) {
+            Vec3i size = structure.size();
+            builder.accept(Component.translatable(
+                    "tooltip.netpaste.copied",
+                    size.getX(), size.getY(), size.getZ(), structure.blockCount()
+            ).withStyle(ChatFormatting.GREEN));
+            builder.accept(Component.translatable("tooltip.netpaste.copied_hint").withStyle(ChatFormatting.GRAY));
+            builder.accept(Component.translatable("tooltip.netpaste.clear_hint").withStyle(ChatFormatting.DARK_GRAY));
+            return;
+        }
+
+        GlobalPos start = stack.get(ModDataComponents.SELECTION_START);
+        if (start != null) {
+            BlockPos pos = start.pos();
+            builder.accept(Component.translatable(
+                    "tooltip.netpaste.corner1",
+                    pos.getX(), pos.getY(), pos.getZ()
+            ).withStyle(ChatFormatting.AQUA));
+            builder.accept(Component.translatable("tooltip.netpaste.corner1_hint").withStyle(ChatFormatting.GRAY));
+            builder.accept(Component.translatable("tooltip.netpaste.clear_hint").withStyle(ChatFormatting.DARK_GRAY));
+            return;
+        }
+
+        builder.accept(Component.translatable("tooltip.netpaste.idle").withStyle(ChatFormatting.GRAY));
+    }
+
+    private static void setFirstCorner(
+            Level level,
+            Player player,
+            ItemStack stack,
+            BlockPos pos,
+            String translationKey,
+            ChatFormatting color
+    ) {
+        stack.set(ModDataComponents.SELECTION_START.get(), GlobalPos.of(level.dimension(), pos));
+        player.sendOverlayMessage(Component.translatable(translationKey, pos.getX(), pos.getY(), pos.getZ()).withStyle(color));
+    }
+
+    private static void handleSecondCorner(
+            Level level,
+            Player player,
+            ItemStack stack,
+            GlobalPos start,
+            BlockPos clickedPos
+    ) {
+        if (!start.dimension().equals(level.dimension())) {
+            setFirstCorner(level, player, stack, clickedPos, "message.netpaste.corner1_reset_dimension", ChatFormatting.YELLOW);
+            return;
+        }
+
+        int dx = Math.abs(clickedPos.getX() - start.pos().getX()) + 1;
+        int dy = Math.abs(clickedPos.getY() - start.pos().getY()) + 1;
+        int dz = Math.abs(clickedPos.getZ() - start.pos().getZ()) + 1;
+        long volume = (long) dx * dy * dz;
+
+        if (dx > MAX_AXIS_SIZE || dy > MAX_AXIS_SIZE || dz > MAX_AXIS_SIZE || volume > MAX_VOLUME) {
+            player.sendOverlayMessage(Component.translatable(
+                    "message.netpaste.selection_too_large", MAX_AXIS_SIZE, MAX_VOLUME
+            ).withStyle(ChatFormatting.RED));
+            return;
+        }
+
+        CopiedStructure structure = CopiedStructure.capture(level, start.pos(), clickedPos);
+        if (structure.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.copy_empty").withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+
+        stack.remove(ModDataComponents.SELECTION_START.get());
+        stack.set(ModDataComponents.COPIED_STRUCTURE.get(), structure);
+
+        Vec3i size = structure.size();
+        player.sendOverlayMessage(Component.translatable(
+                "message.netpaste.copied",
+                structure.blockCount(), size.getX(), size.getY(), size.getZ()
+        ).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static void pasteStructure(
+            Level level,
+            Player player,
+            CopiedStructure structure,
+            BlockPos clickedPos,
+            Direction clickedFace
+    ) {
+        BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace);
+        List<BlockState> palette = structure.palette();
+        int placed = 0;
+        int skipped = 0;
+
+        for (CopiedStructure.BlockEntry entry : structure.blocks()) {
+            if (entry.stateIndex() < 0 || entry.stateIndex() >= palette.size()) {
+                skipped++;
+                continue;
+            }
+            BlockPos targetPos = origin.offset(entry.x(), entry.y(), entry.z());
+            if (!level.isInWorldBounds(targetPos) || !level.getBlockState(targetPos).canBeReplaced()) {
+                skipped++;
+                continue;
+            }
+            if (level.setBlock(targetPos, palette.get(entry.stateIndex()), Block.UPDATE_ALL)) {
+                placed++;
+            } else {
+                skipped++;
+            }
+        }
+
+        if (skipped == 0) {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.pasted", placed).withStyle(ChatFormatting.GREEN));
+        } else {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.pasted_partial", placed, skipped).withStyle(ChatFormatting.YELLOW));
+        }
+    }
+
+    private static void clearTool(ItemStack stack, Player player) {
+        boolean removedStart = stack.remove(ModDataComponents.SELECTION_START.get()) != null;
+        boolean removedStructure = stack.remove(ModDataComponents.COPIED_STRUCTURE.get()) != null;
+
+        if (removedStart || removedStructure) {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.cleared").withStyle(ChatFormatting.YELLOW));
+        } else {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.nothing_to_clear").withStyle(ChatFormatting.GRAY));
+        }
     }
 }
