@@ -25,6 +25,10 @@ neoForge {
         client {
             client()
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+
+            if (file('run/saves/New World/level.dat').isFile()) {
+                programArguments.addAll '--quickPlaySingleplayer', 'New World'
+            }
         }
 
         server {
