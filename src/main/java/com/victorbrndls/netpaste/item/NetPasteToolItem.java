@@ -19,14 +19,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class NetPasteToolItem extends Item {
     public static final int MAX_AXIS_SIZE = 64;
     public static final int MAX_VOLUME = 32_768;
+    public static final double MAX_REACH = 20.0;
 
     public NetPasteToolItem(Properties properties) {
         super(properties);
@@ -49,33 +54,61 @@ public class NetPasteToolItem extends Item {
             return InteractionResult.SUCCESS_SERVER;
         }
 
-        BlockPos clickedPos = context.getClickedPos();
-        CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
-        if (structure != null) {
-            pasteStructure(level, player, structure, getRotation(stack), clickedPos, context.getClickedFace());
-            return InteractionResult.SUCCESS_SERVER;
-        }
-
-        GlobalPos start = stack.get(ModDataComponents.SELECTION_START);
-        if (start != null) {
-            handleSecondCorner(level, player, stack, start, clickedPos);
-            return InteractionResult.SUCCESS_SERVER;
-        }
-
-        setFirstCorner(level, player, stack, clickedPos, "message.netpaste.corner1_set", ChatFormatting.AQUA);
+        interactWithBlock(level, player, stack, context.getClickedPos(), context.getClickedFace());
         return InteractionResult.SUCCESS_SERVER;
     }
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (!player.isShiftKeyDown()) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player.isShiftKeyDown()) {
+            if (level.isClientSide()) {
+                return InteractionResult.SUCCESS;
+            }
+            clearTool(stack, player);
+            return InteractionResult.SUCCESS_SERVER;
+        }
+
+        BlockHitResult hit = raycastBlock(level, player, 1.0F);
+        if (hit.getType() != HitResult.Type.BLOCK) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        clearTool(player.getItemInHand(hand), player);
+
+        interactWithBlock(level, player, stack, hit.getBlockPos(), hit.getDirection());
         return InteractionResult.SUCCESS_SERVER;
+    }
+
+    public static BlockHitResult raycastBlock(Level level, Player player, float partialTick) {
+        double range = Math.max(MAX_REACH, player.blockInteractionRange());
+        Vec3 from = player.getEyePosition(partialTick);
+        Vec3 viewVector = player.getViewVector(partialTick);
+        Vec3 to = from.add(viewVector.scale(range));
+        return level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+    }
+
+    private static void interactWithBlock(
+            Level level,
+            Player player,
+            ItemStack stack,
+            BlockPos clickedPos,
+            Direction clickedFace
+    ) {
+        CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
+        if (structure != null) {
+            pasteStructure(level, player, structure, getRotation(stack), clickedPos, clickedFace);
+            return;
+        }
+
+        GlobalPos start = stack.get(ModDataComponents.SELECTION_START);
+        if (start != null) {
+            handleSecondCorner(level, player, stack, start, clickedPos);
+            return;
+        }
+
+        setFirstCorner(level, player, stack, clickedPos, "message.netpaste.corner1_set", ChatFormatting.AQUA);
     }
 
     @SuppressWarnings("deprecation")

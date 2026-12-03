@@ -51,7 +51,7 @@ public final class HologramRenderer {
 
     public static void onExtractLevelRenderState(ExtractLevelRenderStateEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+        if (mc.player == null) {
             return;
         }
 
@@ -62,13 +62,20 @@ public final class HologramRenderer {
 
         ClientLevel level = event.getLevel();
         CopiedStructure structure = tool.get(ModDataComponents.COPIED_STRUCTURE);
-        if (structure != null) {
-            extractPastePreview(event, mc, level, tool, structure, hit);
+        GlobalPos start = structure == null ? tool.get(ModDataComponents.SELECTION_START) : null;
+        if (structure == null && (start == null || !start.dimension().equals(level.dimension()))) {
             return;
         }
 
-        GlobalPos start = tool.get(ModDataComponents.SELECTION_START);
-        if (start != null && start.dimension().equals(level.dimension())) {
+        float partialTick = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        BlockHitResult hit = NetPasteToolItem.raycastBlock(level, mc.player, partialTick);
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+
+        if (structure != null) {
+            extractPastePreview(event, mc, level, tool, structure, hit);
+        } else {
             extractSelectionBox(event, start.pos(), hit.getBlockPos());
         }
     }
