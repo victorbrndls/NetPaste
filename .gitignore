@@ -1,0 +1,20 @@
+# Gradle and Java build output
+.gradle/
+build/
+out/
+*.class
+
+# Local Minecraft development runs (worlds, logs, and configs)
+/run/
+/runs/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
