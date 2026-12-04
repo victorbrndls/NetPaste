@@ -8,6 +8,7 @@ import appeng.api.networking.crafting.CalculationStrategy;
 import appeng.api.networking.crafting.CraftingJobStatus;
 import appeng.api.networking.crafting.CraftingSubmitErrorCode;
 import appeng.api.networking.crafting.ICraftingCPU;
+import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingSimulationRequester;
 import appeng.api.networking.crafting.ICraftingSubmitResult;
@@ -18,17 +19,25 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.StorageHelper;
+import appeng.me.cluster.implementations.CraftingCPUCluster;
 import com.victorbrndls.netpaste.NetPaste;
 import com.victorbrndls.netpaste.storage.CraftFailureReason;
+import com.victorbrndls.netpaste.storage.CraftJobState;
 import com.victorbrndls.netpaste.storage.CraftSubmitOutcome;
 import com.victorbrndls.netpaste.storage.CraftSubmitOutcome.MissingIngredient;
 import com.victorbrndls.netpaste.storage.NetworkProviderType;
 import com.victorbrndls.netpaste.storage.PendingCraftCalculation;
 import com.victorbrndls.netpaste.storage.StorageNetworkHandle;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -37,6 +46,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Live handle to an Applied Energistics 2 ME grid.
@@ -123,6 +133,65 @@ public record Ae2NetworkHandle(IGrid grid, IGridNode anchorNode, GlobalPos ancho
     }
 
     @Override
+    public List<Object> getActiveJobTokens(Item item) {
+        if (item == Items.AIR) {
+            return List.of();
+        }
+        AEItemKey key = AEItemKey.of(item);
+        if (key == null) {
+            return List.of();
+        }
+        List<Object> tokens = new ArrayList<>();
+        for (ICraftingCPU cpu : grid.getCraftingService().getCpus()) {
+            CraftingJobStatus status = cpu.getJobStatus();
+            if (status != null && status.crafting().what().equals(key)) {
+                tokens.add(createTrackedJob(cpu, key, status.crafting().amount()));
+            }
+        }
+        return tokens;
+    }
+
+    @Override
+    public CraftJobState getCraftJobState(Object jobToken) {
+        if (!(jobToken instanceof Ae2TrackedJob tracked)) {
+            return CraftJobState.COMPLETED;
+        }
+        if (tracked.craftId != null) {
+            for (ICraftingCPU cpu : grid.getCraftingService().getCpus()) {
+                if (cpu instanceof CraftingCPUCluster cluster) {
+                    ICraftingLink link = cluster.craftingLogic.getLastLink();
+                    if (link != null && tracked.craftId.equals(link.getCraftingID())) {
+                        return CraftJobState.RUNNING;
+                    }
+                }
+            }
+            ICraftingLink originalLink = tracked.cpuLink != null ? tracked.cpuLink.get() : null;
+            if (originalLink != null && originalLink.isCanceled()) {
+                return CraftJobState.CANCELLED;
+            }
+            return CraftJobState.COMPLETED;
+        }
+
+        for (ICraftingCPU cpu : grid.getCraftingService().getCpus()) {
+            CraftingJobStatus status = cpu.getJobStatus();
+            if (status != null && status.crafting().what().equals(tracked.key)) {
+                return CraftJobState.RUNNING;
+            }
+        }
+        return CraftJobState.COMPLETED;
+    }
+
+    private static Ae2TrackedJob createTrackedJob(ICraftingCPU cpu, AEItemKey key, long amount) {
+        if (cpu instanceof CraftingCPUCluster cluster) {
+            ICraftingLink link = cluster.craftingLogic.getLastLink();
+            if (link != null) {
+                return new Ae2TrackedJob(link.getCraftingID(), new WeakReference<>(link), key, amount);
+            }
+        }
+        return new Ae2TrackedJob(null, null, key, amount);
+    }
+
+    @Override
     public boolean hasIdleCraftingCapacity(ServerPlayer player, long minBytes) {
         for (ICraftingCPU cpu : grid.getCraftingService().getCpus()) {
             if (!cpu.isBusy()
@@ -178,7 +247,7 @@ public record Ae2NetworkHandle(IGrid grid, IGridNode anchorNode, GlobalPos ancho
                 amount,
                 CalculationStrategy.REPORT_MISSING_ITEMS
         );
-        return new Ae2PendingCraftCalculation(future);
+        return new Ae2PendingCraftCalculation(key, future);
     }
 
     private static List<MissingIngredient> extractMissingIngredients(KeyCounter missingItems) {
@@ -199,10 +268,49 @@ public record Ae2NetworkHandle(IGrid grid, IGridNode anchorNode, GlobalPos ancho
         return result;
     }
 
+    private static final class Ae2TrackedJob {
+        @Nullable
+        private final UUID craftId;
+        @Nullable
+        private final WeakReference<ICraftingLink> cpuLink;
+        private final AEItemKey key;
+        private final long amount;
+
+        private Ae2TrackedJob(
+                @Nullable UUID craftId,
+                @Nullable WeakReference<ICraftingLink> cpuLink,
+                AEItemKey key,
+                long amount
+        ) {
+            this.craftId = craftId;
+            this.cpuLink = cpuLink;
+            this.key = key;
+            this.amount = amount;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof Ae2TrackedJob other)) {
+                return false;
+            }
+            return craftId != null && other.craftId != null && craftId.equals(other.craftId);
+        }
+
+        @Override
+        public int hashCode() {
+            return craftId != null ? Objects.hashCode(craftId) : System.identityHashCode(this);
+        }
+    }
+
     private static final class Ae2PendingCraftCalculation implements PendingCraftCalculation {
+        private final AEItemKey key;
         private final Future<ICraftingPlan> future;
 
-        private Ae2PendingCraftCalculation(Future<ICraftingPlan> future) {
+        private Ae2PendingCraftCalculation(AEItemKey key, Future<ICraftingPlan> future) {
+            this.key = key;
             this.future = future;
         }
 
@@ -243,6 +351,13 @@ public record Ae2NetworkHandle(IGrid grid, IGridNode anchorNode, GlobalPos ancho
                 );
             }
 
+            Set<ICraftingCPU> idleBefore = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (ICraftingCPU cpu : liveAe2.grid().getCraftingService().getCpus()) {
+                if (!cpu.isBusy()) {
+                    idleBefore.add(cpu);
+                }
+            }
+
             ICraftingSubmitResult result = liveAe2.grid().getCraftingService().submitJob(
                     plan,
                     null,
@@ -251,7 +366,11 @@ public record Ae2NetworkHandle(IGrid grid, IGridNode anchorNode, GlobalPos ancho
                     IActionSource.ofPlayer(player)
             );
             if (result.successful()) {
-                return new CraftSubmitOutcome.Started(null);
+                ICraftingCPU assignedCpu = findAssignedCpu(liveAe2, idleBefore, key);
+                Ae2TrackedJob trackedJob = assignedCpu != null
+                        ? createTrackedJob(assignedCpu, key, plan.finalOutput().amount())
+                        : new Ae2TrackedJob(null, null, key, plan.finalOutput().amount());
+                return new CraftSubmitOutcome.Started(null, trackedJob);
             }
 
             CraftingSubmitErrorCode errorCode = result.errorCode();
@@ -276,6 +395,27 @@ public record Ae2NetworkHandle(IGrid grid, IGridNode anchorNode, GlobalPos ancho
                 }
                 case INCOMPLETE_PLAN -> new CraftSubmitOutcome.Failed(CraftFailureReason.MISSING_INGREDIENTS);
             };
+        }
+
+        @Nullable
+        private static ICraftingCPU findAssignedCpu(
+                Ae2NetworkHandle liveAe2,
+                Set<ICraftingCPU> idleBefore,
+                AEItemKey key
+        ) {
+            ICraftingCPU fallback = null;
+            for (ICraftingCPU cpu : liveAe2.grid().getCraftingService().getCpus()) {
+                if (idleBefore.contains(cpu) && cpu.isBusy()) {
+                    CraftingJobStatus status = cpu.getJobStatus();
+                    if (status != null && status.crafting().what().equals(key)) {
+                        return cpu;
+                    }
+                    if (fallback == null) {
+                        fallback = cpu;
+                    }
+                }
+            }
+            return fallback;
         }
 
         private static CraftSubmitOutcome mapUnsuitableCpus(Object errorDetail, long requiredBytes) {

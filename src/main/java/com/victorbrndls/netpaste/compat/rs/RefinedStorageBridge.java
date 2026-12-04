@@ -40,6 +40,20 @@ public final class RefinedStorageBridge implements StorageNetworkBridge {
 
     @Override
     public NetworkAccessResult resolve(MinecraftServer server, ServerPlayer player, GlobalPos pos) {
+        return resolve(server, player, pos, true);
+    }
+
+    @Override
+    public NetworkAccessResult resolveForMonitoring(MinecraftServer server, ServerPlayer player, GlobalPos pos) {
+        return resolve(server, player, pos, false);
+    }
+
+    private NetworkAccessResult resolve(
+            MinecraftServer server,
+            ServerPlayer player,
+            GlobalPos pos,
+            boolean requireWirelessRange
+    ) {
         ServerLevel linkedLevel = server.getLevel(pos.dimension());
         if (linkedLevel == null) {
             return new NetworkAccessResult.Failed(FailureReason.DIMENSION_MISSING);
@@ -68,7 +82,7 @@ public final class RefinedStorageBridge implements StorageNetworkBridge {
             return new NetworkAccessResult.Failed(FailureReason.NO_PERMISSION);
         }
 
-        if (!isPlayerInWirelessRange(network, player)) {
+        if (requireWirelessRange && !isPlayerInWirelessRange(network, player)) {
             return new NetworkAccessResult.Failed(FailureReason.OUT_OF_RANGE);
         }
 

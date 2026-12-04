@@ -16,4 +16,8 @@ public interface StorageNetworkBridge {
     boolean canLink(Level level, BlockPos pos, Direction face);
 
     NetworkAccessResult resolve(MinecraftServer server, ServerPlayer player, GlobalPos pos);
+
+    default NetworkAccessResult resolveForMonitoring(MinecraftServer server, ServerPlayer player, GlobalPos pos) {
+        return resolve(server, player, pos);
+    }
 }

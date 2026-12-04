@@ -88,7 +88,14 @@ public final class StructurePaster {
         if (!missingItems.isEmpty()) {
             LinkedNetwork linkedNetwork = toolStack.get(ModDataComponents.LINKED_NETWORK);
             if (networkHandle != null && linkedNetwork != null) {
-                AutocraftQueueManager.handleMissingMaterials(level, player, linkedNetwork, networkHandle, missingItems);
+                AutocraftQueueManager.handleMissingMaterials(
+                        level,
+                        player,
+                        linkedNetwork,
+                        networkHandle,
+                        requiredItems,
+                        missingItems
+                );
                 MaterialPreviewService.clearPlayerCooldown(player.getUUID());
             } else {
                 reportMissingMaterials(player, missingItems, networkFailure);
@@ -155,6 +162,10 @@ public final class StructurePaster {
         }
 
         sendPasteSummary(player, placed, skipped, totalFromNetwork, totalFromInventory, networkHandle);
+        LinkedNetwork linkedNetwork = toolStack.get(ModDataComponents.LINKED_NETWORK);
+        if (linkedNetwork != null) {
+            AutocraftQueueManager.clearCompletionWatch(player.getUUID(), linkedNetwork);
+        }
         MaterialPreviewService.clearPlayerCooldown(player.getUUID());
     }
 

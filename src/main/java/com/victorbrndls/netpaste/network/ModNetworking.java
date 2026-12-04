@@ -27,5 +27,9 @@ public final class ModNetworking {
                 MaterialPreviewResponsePayload.TYPE,
                 MaterialPreviewResponsePayload.STREAM_CODEC
         );
+        registrar.playToClient(
+                CraftCompleteNotificationPayload.TYPE,
+                CraftCompleteNotificationPayload.STREAM_CODEC
+        );
     }
 }

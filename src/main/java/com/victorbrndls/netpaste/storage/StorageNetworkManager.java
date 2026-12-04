@@ -62,6 +62,14 @@ public final class StorageNetworkManager {
     }
 
     public static NetworkAccessResult resolve(@Nullable LinkedNetwork linked, ServerPlayer player) {
+        return resolve(linked, player, false);
+    }
+
+    public static NetworkAccessResult resolveForMonitoring(@Nullable LinkedNetwork linked, ServerPlayer player) {
+        return resolve(linked, player, true);
+    }
+
+    private static NetworkAccessResult resolve(@Nullable LinkedNetwork linked, ServerPlayer player, boolean forMonitoring) {
         if (linked == null) {
             return new NetworkAccessResult.Failed(NetworkAccessResult.FailureReason.NOT_LINKED);
         }
@@ -79,6 +87,8 @@ public final class StorageNetworkManager {
             return new NetworkAccessResult.Failed(NetworkAccessResult.FailureReason.DIMENSION_MISSING);
         }
 
-        return bridge.resolve(server, player, linked.pos());
+        return forMonitoring
+                ? bridge.resolveForMonitoring(server, player, linked.pos())
+                : bridge.resolve(server, player, linked.pos());
     }
 }

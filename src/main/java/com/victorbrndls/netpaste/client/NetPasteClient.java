@@ -12,6 +12,7 @@ public class NetPasteClient {
         modEventBus.addListener(ModKeyMappings::register);
         modEventBus.addListener(MaterialPreviewHud::registerGuiLayers);
         modEventBus.addListener(MaterialPreviewClient::registerClientPayloadHandlers);
+        modEventBus.addListener(CraftCompleteToast::registerClientPayloadHandlers);
 
         NeoForge.EVENT_BUS.addListener(NetPasteClientInput::onClientTick);
         NeoForge.EVENT_BUS.addListener(NetPasteClientInput::onMouseScroll);

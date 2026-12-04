@@ -12,7 +12,7 @@ public sealed interface CraftSubmitOutcome permits
         CraftSubmitOutcome.WaitForCapacity,
         CraftSubmitOutcome.Failed {
 
-    record Started(@Nullable Object settleToken) implements CraftSubmitOutcome {}
+    record Started(@Nullable Object settleToken, @Nullable Object jobToken) implements CraftSubmitOutcome {}
 
     /**
      * All suitable CPUs are currently busy; retry once an idle CPU has at least {@code requiredBytes}.

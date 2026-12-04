@@ -20,6 +20,7 @@ import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import com.victorbrndls.netpaste.NetPaste;
 import com.victorbrndls.netpaste.storage.CraftFailureReason;
+import com.victorbrndls.netpaste.storage.CraftJobState;
 import com.victorbrndls.netpaste.storage.CraftSubmitOutcome;
 import com.victorbrndls.netpaste.storage.CraftSubmitOutcome.MissingIngredient;
 import com.victorbrndls.netpaste.storage.NetworkProviderType;
@@ -106,6 +107,36 @@ public record RefinedStorageNetworkHandle(Network network, GlobalPos anchorPos) 
             }
         }
         return total;
+    }
+
+    @Override
+    public List<Object> getActiveJobTokens(Item item) {
+        if (item == Items.AIR) {
+            return List.of();
+        }
+        ItemResource target = new ItemResource(item);
+        AutocraftingNetworkComponent autocrafting = network.getComponent(AutocraftingNetworkComponent.class);
+        List<Object> tokens = new ArrayList<>();
+        for (TaskStatus status : autocrafting.getStatuses()) {
+            if (status.state() != TaskState.COMPLETED && status.info().resource().equals(target)) {
+                tokens.add(status.info().id());
+            }
+        }
+        return tokens;
+    }
+
+    @Override
+    public CraftJobState getCraftJobState(Object jobToken) {
+        if (!(jobToken instanceof TaskId taskId)) {
+            return CraftJobState.COMPLETED;
+        }
+        AutocraftingNetworkComponent autocrafting = network.getComponent(AutocraftingNetworkComponent.class);
+        for (TaskStatus status : autocrafting.getStatuses()) {
+            if (status.info().id().equals(taskId)) {
+                return status.state() == TaskState.COMPLETED ? CraftJobState.COMPLETED : CraftJobState.RUNNING;
+            }
+        }
+        return CraftJobState.COMPLETED;
     }
 
     @Override
@@ -256,12 +287,12 @@ public record RefinedStorageNetworkHandle(Network network, GlobalPos anchorPos) 
                             resource,
                             amount,
                             new PlayerActor(player),
-                            true,
+                            false,
                             new TimeoutableCancellationToken()
                     );
                     if (taskId.isPresent()) {
                         // Wait until TaskImpl extracts its initial ingredients on the autocrafter's next tick.
-                        yield new CraftSubmitOutcome.Started(taskId.get());
+                        yield new CraftSubmitOutcome.Started(taskId.get(), taskId.get());
                     }
                     yield new CraftSubmitOutcome.Failed(CraftFailureReason.MISSING_INGREDIENTS);
                 }

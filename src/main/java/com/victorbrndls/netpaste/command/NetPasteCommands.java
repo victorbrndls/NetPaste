@@ -19,15 +19,26 @@ public final class NetPasteCommands {
                         .then(Commands.literal("cancel")
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    int cancelled = AutocraftQueueManager.cancelPlayerQueues(player.getUUID());
-                                    if (cancelled > 0) {
+                                    AutocraftQueueManager.CancelResult result =
+                                            AutocraftQueueManager.cancelPlayerQueues(player.getUUID());
+                                    if (result.cancelledPending() > 0) {
                                         ctx.getSource().sendSuccess(
                                                 () -> Component.translatable(
                                                         "message.netpaste.autocraft.command_cancelled",
-                                                        cancelled
+                                                        result.cancelledPending()
                                                 ).withStyle(ChatFormatting.YELLOW),
                                                 false
                                         );
+                                        return result.cancelledPending();
+                                    } else if (result.stoppedWatching() > 0) {
+                                        ctx.getSource().sendSuccess(
+                                                () -> Component.translatable(
+                                                        "message.netpaste.autocraft.command_stopped_watching",
+                                                        result.stoppedWatching()
+                                                ).withStyle(ChatFormatting.YELLOW),
+                                                false
+                                        );
+                                        return result.stoppedWatching();
                                     } else {
                                         ctx.getSource().sendSuccess(
                                                 () -> Component.translatable(
@@ -35,8 +46,8 @@ public final class NetPasteCommands {
                                                 ).withStyle(ChatFormatting.GRAY),
                                                 false
                                         );
+                                        return 0;
                                     }
-                                    return cancelled;
                                 }))
         );
     }

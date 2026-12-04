@@ -287,6 +287,9 @@ public class NetPasteToolItem extends Item {
         stack.remove(ModDataComponents.SELECTION_START.get());
         stack.remove(ModDataComponents.PASTE_ROTATION.get());
         stack.set(ModDataComponents.COPIED_STRUCTURE.get(), structure);
+        if (!level.isClientSide()) {
+            AutocraftQueueManager.clearPassiveWatches(player.getUUID());
+        }
 
         Vec3i size = structure.size();
         player.sendOverlayMessage(Component.translatable(
@@ -299,22 +302,25 @@ public class NetPasteToolItem extends Item {
         boolean removedStart = stack.remove(ModDataComponents.SELECTION_START.get()) != null;
         boolean removedStructure = stack.remove(ModDataComponents.COPIED_STRUCTURE.get()) != null;
         stack.remove(ModDataComponents.PASTE_ROTATION.get());
-        int cancelledCrafts = !player.level().isClientSide()
+        AutocraftQueueManager.CancelResult cancelResult = !player.level().isClientSide()
                 ? AutocraftQueueManager.cancelPlayerQueues(player.getUUID())
-                : 0;
+                : new AutocraftQueueManager.CancelResult(0, 0);
 
-        if ((removedStart || removedStructure) && cancelledCrafts > 0) {
+        if ((removedStart || removedStructure) && cancelResult.cancelledPending() > 0) {
             player.sendOverlayMessage(Component.translatable(
                     "message.netpaste.cleared_with_crafts",
-                    cancelledCrafts
+                    cancelResult.cancelledPending()
             ).withStyle(ChatFormatting.YELLOW));
         } else if (removedStart || removedStructure) {
             player.sendOverlayMessage(Component.translatable("message.netpaste.cleared").withStyle(ChatFormatting.YELLOW));
-        } else if (cancelledCrafts > 0) {
+        } else if (cancelResult.cancelledPending() > 0) {
             player.sendOverlayMessage(Component.translatable(
                     "message.netpaste.autocraft.cancelled",
-                    cancelledCrafts
+                    cancelResult.cancelledPending()
             ).withStyle(ChatFormatting.YELLOW));
+        } else if (cancelResult.stoppedWatching() > 0) {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.autocraft.stopped_watching")
+                    .withStyle(ChatFormatting.YELLOW));
         } else {
             player.sendOverlayMessage(Component.translatable("message.netpaste.nothing_to_clear").withStyle(ChatFormatting.GRAY));
         }

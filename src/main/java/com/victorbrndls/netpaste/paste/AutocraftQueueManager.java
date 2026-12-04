@@ -1,11 +1,14 @@
 package com.victorbrndls.netpaste.paste;
 
+import com.victorbrndls.netpaste.network.CraftCompleteNotificationPayload;
 import com.victorbrndls.netpaste.paste.StructurePaster.MissingItem;
 import com.victorbrndls.netpaste.storage.CraftFailureReason;
+import com.victorbrndls.netpaste.storage.CraftJobState;
 import com.victorbrndls.netpaste.storage.CraftSubmitOutcome;
 import com.victorbrndls.netpaste.storage.CraftSubmitOutcome.MissingIngredient;
 import com.victorbrndls.netpaste.storage.LinkedNetwork;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult;
+import com.victorbrndls.netpaste.storage.NetworkAccessResult.FailureReason;
 import com.victorbrndls.netpaste.storage.NetworkProviderType;
 import com.victorbrndls.netpaste.storage.PendingCraftCalculation;
 import com.victorbrndls.netpaste.storage.StorageNetworkHandle;
@@ -18,6 +21,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -29,6 +33,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -38,10 +43,19 @@ public final class AutocraftQueueManager {
     private static final int MAX_CALCULATION_TICKS = 200;
     private static final int MAX_SETTLE_TICKS = 5;
     private static final int OVERFLOW_POLL_INTERVAL_TICKS = 20;
+    private static final int WATCH_POLL_INTERVAL_TICKS = 20;
+    private static final int MAX_UNAVAILABLE_WATCH_TICKS = 20 * 60 * 10;
+    private static final int MAX_WATCH_TICKS = 20 * 60 * 30;
     private static final int MAX_CHAT_ITEMS = 8;
     private static final int MAX_INLINE_ITEMS = 4;
 
     private static final Map<QueueKey, NetworkCraftQueue> QUEUES = new LinkedHashMap<>();
+
+    public record CancelResult(int cancelledPending, int stoppedWatching) {
+        public boolean any() {
+            return cancelledPending > 0 || stoppedWatching > 0;
+        }
+    }
 
     private AutocraftQueueManager() {}
 
@@ -80,17 +94,43 @@ public final class AutocraftQueueManager {
         return total;
     }
 
-    public static int cancelPlayerQueues(UUID playerId) {
-        int cancelledCount = 0;
+    public static CancelResult cancelPlayerQueues(UUID playerId) {
+        int cancelledPending = 0;
+        int stoppedWatching = 0;
         Iterator<Map.Entry<QueueKey, NetworkCraftQueue>> iterator = QUEUES.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<QueueKey, NetworkCraftQueue> entry = iterator.next();
             if (entry.getKey().playerId().equals(playerId)) {
-                cancelledCount += entry.getValue().cancelAll();
+                NetworkCraftQueue queue = entry.getValue();
+                stoppedWatching += queue.getTrackedJobCount();
+                cancelledPending += queue.cancelAll();
                 iterator.remove();
             }
         }
-        return cancelledCount;
+        return new CancelResult(cancelledPending, stoppedWatching);
+    }
+
+    public static void clearCompletionWatch(UUID playerId, LinkedNetwork network) {
+        QueueKey key = new QueueKey(playerId, network);
+        NetworkCraftQueue queue = QUEUES.get(key);
+        if (queue == null) {
+            return;
+        }
+        queue.clearWatchState();
+        if (queue.isWatchOnlyIdle()) {
+            QUEUES.remove(key);
+        }
+    }
+
+    public static void clearPassiveWatches(UUID playerId) {
+        Iterator<Map.Entry<QueueKey, NetworkCraftQueue>> iterator = QUEUES.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<QueueKey, NetworkCraftQueue> entry = iterator.next();
+            if (entry.getKey().playerId().equals(playerId) && entry.getValue().isWatchOnly()) {
+                entry.getValue().clearWatchState();
+                iterator.remove();
+            }
+        }
     }
 
     public static void handleMissingMaterials(
@@ -98,6 +138,7 @@ public final class AutocraftQueueManager {
             ServerPlayer player,
             LinkedNetwork linkedNetwork,
             StorageNetworkHandle handle,
+            Map<Item, Integer> requiredItems,
             List<MissingItem> missingItems
     ) {
         List<MissingItem> sorted = new ArrayList<>(missingItems);
@@ -143,6 +184,18 @@ public final class AutocraftQueueManager {
         if (craftRequests.isEmpty()) {
             if (!alreadyCrafting.isEmpty()) {
                 reportAlreadyCraftingStatus(player, handle.type(), alreadyCrafting, noPattern);
+                NetworkCraftQueue queue = existing != null
+                        ? existing
+                        : new NetworkCraftQueue(player.getUUID(), linkedNetwork, handle.type());
+                queue.prepareForStructureBatch(requiredItems);
+                for (MissingItem entry : alreadyCrafting) {
+                    for (Object token : handle.getActiveJobTokens(entry.item())) {
+                        queue.addTrackedJob(entry.item(), entry.missing(), token);
+                    }
+                }
+                if (queue.hasPendingOrTrackedWork()) {
+                    QUEUES.put(key, queue);
+                }
             } else {
                 StructurePaster.reportMissingMaterials(player, sorted, null);
                 player.sendSystemMessage(Component.translatable("message.netpaste.autocraft.no_patterns_hint")
@@ -155,6 +208,12 @@ public final class AutocraftQueueManager {
         if (queue == null) {
             queue = new NetworkCraftQueue(player.getUUID(), linkedNetwork, handle.type());
             QUEUES.put(key, queue);
+        }
+        queue.prepareForStructureBatch(requiredItems);
+        for (MissingItem entry : alreadyCrafting) {
+            for (Object token : handle.getActiveJobTokens(entry.item())) {
+                queue.addTrackedJob(entry.item(), entry.missing(), token);
+            }
         }
         queue.startInitialPass(craftRequests, alreadyCrafting, noPattern);
         player.sendOverlayMessage(Component.translatable(
@@ -287,6 +346,8 @@ public final class AutocraftQueueManager {
 
     private record FailedCraft(CraftRequest request, CraftFailureReason reason, List<MissingIngredient> missingIngredients) {}
 
+    private record TrackedJob(Item item, long amount, Object token) {}
+
     private static final class NetworkCraftQueue {
         private final UUID playerId;
         private final LinkedNetwork linkedNetwork;
@@ -302,6 +363,14 @@ public final class AutocraftQueueManager {
 
         private final List<OverflowEntry> overflowQueue = new ArrayList<>();
         private int overflowPollCooldown;
+
+        private final Map<Item, Integer> structureRequiredItems = new LinkedHashMap<>();
+        private final List<TrackedJob> trackedJobs = new ArrayList<>();
+        private int completedJobCount;
+        private int cancelledJobCount;
+        private int watchPollCooldown;
+        private int unavailableWatchTicks;
+        private int totalWatchTicks;
 
         @Nullable
         private CraftRequest activeRequest;
@@ -322,6 +391,60 @@ public final class AutocraftQueueManager {
 
         private boolean isRunningInitialPass() {
             return runningInitialPass;
+        }
+
+        private int getTrackedJobCount() {
+            return trackedJobs.size();
+        }
+
+        private boolean hasPendingOrTrackedWork() {
+            return runningInitialPass
+                    || activeRequest != null
+                    || !initialPassPending.isEmpty()
+                    || !overflowQueue.isEmpty()
+                    || !trackedJobs.isEmpty();
+        }
+
+        private boolean isWatchOnly() {
+            return !runningInitialPass && activeRequest == null && overflowQueue.isEmpty();
+        }
+
+        private boolean isWatchOnlyIdle() {
+            return isWatchOnly() && trackedJobs.isEmpty();
+        }
+
+        private void prepareForStructureBatch(Map<Item, Integer> requiredItems) {
+            if (!hasPendingOrTrackedWork()) {
+                completedJobCount = 0;
+                cancelledJobCount = 0;
+                unavailableWatchTicks = 0;
+                totalWatchTicks = 0;
+            }
+            structureRequiredItems.clear();
+            structureRequiredItems.putAll(requiredItems);
+            watchPollCooldown = WATCH_POLL_INTERVAL_TICKS;
+        }
+
+        private void addTrackedJob(Item item, long amount, @Nullable Object token) {
+            if (token == null) {
+                return;
+            }
+            for (TrackedJob existing : trackedJobs) {
+                if (Objects.equals(existing.token(), token)) {
+                    return;
+                }
+            }
+            trackedJobs.add(new TrackedJob(item, amount, token));
+        }
+
+        private void clearWatchState() {
+            structureRequiredItems.clear();
+            trackedJobs.clear();
+            completedJobCount = 0;
+            cancelledJobCount = 0;
+            watchPollCooldown = 0;
+            unavailableWatchTicks = 0;
+            totalWatchTicks = 0;
         }
 
         private void startInitialPass(
@@ -372,6 +495,7 @@ public final class AutocraftQueueManager {
             initialPassPending.clear();
             overflowQueue.clear();
             runningInitialPass = false;
+            clearWatchState();
             return count;
         }
 
@@ -444,7 +568,10 @@ public final class AutocraftQueueManager {
             if (runningInitialPass) {
                 return stepInitialPass(player);
             }
-            return stepOverflowQueue(player);
+            if (!overflowQueue.isEmpty()) {
+                return stepOverflowQueue(player);
+            }
+            return stepCompletionWatch(player);
         }
 
         private boolean stepInitialPass(ServerPlayer player) {
@@ -471,16 +598,21 @@ public final class AutocraftQueueManager {
             clearInitialSummaryState();
             runningInitialPass = false;
 
-            if (overflowQueue.isEmpty()) {
-                return true;
+            if (!overflowQueue.isEmpty()) {
+                overflowPollCooldown = OVERFLOW_POLL_INTERVAL_TICKS;
+                watchPollCooldown = WATCH_POLL_INTERVAL_TICKS;
+                return false;
             }
-            overflowPollCooldown = OVERFLOW_POLL_INTERVAL_TICKS;
-            return false;
+            if (!trackedJobs.isEmpty()) {
+                watchPollCooldown = WATCH_POLL_INTERVAL_TICKS;
+                return false;
+            }
+            return true;
         }
 
         private boolean stepOverflowQueue(ServerPlayer player) {
             if (overflowQueue.isEmpty()) {
-                return true;
+                return trackedJobs.isEmpty();
             }
             if (overflowPollCooldown > 0) {
                 overflowPollCooldown--;
@@ -497,6 +629,10 @@ public final class AutocraftQueueManager {
                         failed.reason().message(),
                         dropped
                 ).withStyle(ChatFormatting.YELLOW));
+                if (!trackedJobs.isEmpty() && isTransientWatchFailure(failed.reason())) {
+                    watchPollCooldown = WATCH_POLL_INTERVAL_TICKS;
+                    return false;
+                }
                 return true;
             }
 
@@ -505,6 +641,8 @@ public final class AutocraftQueueManager {
             }
 
             StorageNetworkHandle liveHandle = ((NetworkAccessResult.Connected) netResult).handle();
+            pollTrackedJobs(liveHandle);
+
             int matchIndex = -1;
             for (int i = 0; i < overflowQueue.size(); i++) {
                 OverflowEntry candidate = overflowQueue.get(i);
@@ -526,6 +664,139 @@ public final class AutocraftQueueManager {
             return false;
         }
 
+        private boolean stepCompletionWatch(ServerPlayer player) {
+            if (trackedJobs.isEmpty()) {
+                return true;
+            }
+            totalWatchTicks++;
+            if (totalWatchTicks >= MAX_WATCH_TICKS) {
+                return true;
+            }
+            if (watchPollCooldown > 0) {
+                watchPollCooldown--;
+                return false;
+            }
+            watchPollCooldown = WATCH_POLL_INTERVAL_TICKS;
+
+            NetworkAccessResult netResult = StorageNetworkManager.resolveForMonitoring(linkedNetwork, player);
+            if (netResult instanceof NetworkAccessResult.Failed failed) {
+                if (failed.reason() == FailureReason.CHUNK_UNLOADED
+                        || failed.reason() == FailureReason.NETWORK_OFFLINE) {
+                    unavailableWatchTicks += WATCH_POLL_INTERVAL_TICKS;
+                    return unavailableWatchTicks >= MAX_UNAVAILABLE_WATCH_TICKS;
+                }
+                return true;
+            }
+
+            unavailableWatchTicks = 0;
+            StorageNetworkHandle liveHandle = ((NetworkAccessResult.Connected) netResult).handle();
+            pollTrackedJobs(liveHandle);
+            if (!trackedJobs.isEmpty()) {
+                return false;
+            }
+
+            List<MissingItem> stillMissing = computeStillMissing(player, liveHandle);
+            notifyCraftsFinished(player, stillMissing);
+            MaterialPreviewService.clearPlayerCooldown(player.getUUID());
+            return true;
+        }
+
+        private void pollTrackedJobs(StorageNetworkHandle liveHandle) {
+            Iterator<TrackedJob> it = trackedJobs.iterator();
+            while (it.hasNext()) {
+                TrackedJob job = it.next();
+                CraftJobState state = liveHandle.getCraftJobState(job.token());
+                switch (state) {
+                    case RUNNING -> {}
+                    case COMPLETED -> {
+                        completedJobCount++;
+                        it.remove();
+                    }
+                    case CANCELLED -> {
+                        cancelledJobCount++;
+                        it.remove();
+                    }
+                }
+            }
+        }
+
+        private List<MissingItem> computeStillMissing(ServerPlayer player, StorageNetworkHandle liveHandle) {
+            List<MissingItem> stillMissing = new ArrayList<>();
+            for (Map.Entry<Item, Integer> req : structureRequiredItems.entrySet()) {
+                Item item = req.getKey();
+                int needed = req.getValue();
+                int fromNet = (int) Math.min(needed, liveHandle.extractItem(item, needed, player, true));
+                int rem = needed - fromNet;
+                int fromInv = rem > 0 ? Math.min(rem, PlayerInventoryExtractor.countAvailable(player, item)) : 0;
+                int missing = needed - fromNet - fromInv;
+                if (missing > 0) {
+                    stillMissing.add(new MissingItem(item, needed, fromNet + fromInv, missing));
+                }
+            }
+            stillMissing.sort(Comparator
+                    .comparingInt(MissingItem::missing)
+                    .reversed()
+                    .thenComparing(entry -> entry.item().getDefaultInstance().getHoverName().getString()));
+            return stillMissing;
+        }
+
+        private void notifyCraftsFinished(ServerPlayer player, List<MissingItem> stillMissing) {
+            if (stillMissing.isEmpty()) {
+                PacketDistributor.sendToPlayer(
+                        player,
+                        new CraftCompleteNotificationPayload(true, 0, providerType)
+                );
+                player.sendOverlayMessage(Component.translatable(
+                        "message.netpaste.autocraft.complete_ready_overlay",
+                        providerType.displayName()
+                ).withStyle(ChatFormatting.GREEN));
+                player.sendSystemMessage(Component.translatable(
+                        "message.netpaste.autocraft.complete_ready_chat",
+                        providerType.displayName()
+                ).withStyle(ChatFormatting.GREEN));
+                return;
+            }
+
+            if (completedJobCount == 0 && cancelledJobCount > 0) {
+                player.sendOverlayMessage(Component.translatable(
+                        "message.netpaste.autocraft.complete_cancelled_overlay",
+                        stillMissing.size()
+                ).withStyle(ChatFormatting.YELLOW));
+                player.sendSystemMessage(Component.translatable(
+                        "message.netpaste.autocraft.complete_cancelled_chat",
+                        providerType.displayName(),
+                        stillMissing.size()
+                ).withStyle(ChatFormatting.YELLOW));
+                return;
+            }
+
+            PacketDistributor.sendToPlayer(
+                    player,
+                    new CraftCompleteNotificationPayload(false, stillMissing.size(), providerType)
+            );
+            player.sendOverlayMessage(Component.translatable(
+                    "message.netpaste.autocraft.complete_partial_overlay",
+                    stillMissing.size()
+            ).withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(Component.translatable(
+                    "message.netpaste.autocraft.complete_partial_chat",
+                    providerType.displayName(),
+                    stillMissing.size()
+            ).withStyle(ChatFormatting.YELLOW));
+            sendMissingItemListLine(
+                    player,
+                    "message.netpaste.autocraft.complete_still_missing",
+                    stillMissing,
+                    ChatFormatting.GRAY
+            );
+        }
+
+        private static boolean isTransientWatchFailure(FailureReason reason) {
+            return reason == FailureReason.OUT_OF_RANGE
+                    || reason == FailureReason.CHUNK_UNLOADED
+                    || reason == FailureReason.NETWORK_OFFLINE;
+        }
+
         private void handleSubmitOutcome(
                 ServerPlayer player,
                 StorageNetworkHandle liveHandle,
@@ -535,6 +806,7 @@ public final class AutocraftQueueManager {
         ) {
             switch (outcome) {
                 case CraftSubmitOutcome.Started started -> {
+                    addTrackedJob(request.item(), request.amount(), started.jobToken());
                     if (fromOverflow) {
                         if (overflowQueue.isEmpty()) {
                             player.sendSystemMessage(Component.translatable(

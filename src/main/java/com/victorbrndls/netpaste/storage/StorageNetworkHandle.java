@@ -1,5 +1,6 @@
 package com.victorbrndls.netpaste.storage;
 
+import java.util.List;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,6 +42,16 @@ public interface StorageNetworkHandle {
      * Returns the total amount of {@code item} currently being crafted as top-level active jobs/tasks.
      */
     long getCurrentlyCraftingAmount(Item item);
+
+    /**
+     * Returns opaque job tokens for currently running top-level jobs crafting {@code item}.
+     */
+    List<Object> getActiveJobTokens(Item item);
+
+    /**
+     * Polls whether a previously returned tracked job token is still running, completed, or cancelled.
+     */
+    CraftJobState getCraftJobState(Object jobToken);
 
     /**
      * Returns whether the network currently has capacity to start a job requiring at least {@code minBytes}.
