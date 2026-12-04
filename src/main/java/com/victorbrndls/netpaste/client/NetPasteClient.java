@@ -10,9 +10,13 @@ import net.neoforged.neoforge.common.NeoForge;
 public class NetPasteClient {
     public NetPasteClient(IEventBus modEventBus) {
         modEventBus.addListener(ModKeyMappings::register);
+        modEventBus.addListener(MaterialPreviewHud::registerGuiLayers);
+        modEventBus.addListener(MaterialPreviewClient::registerClientPayloadHandlers);
 
         NeoForge.EVENT_BUS.addListener(NetPasteClientInput::onClientTick);
         NeoForge.EVENT_BUS.addListener(NetPasteClientInput::onMouseScroll);
+        NeoForge.EVENT_BUS.addListener(MaterialPreviewClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(MaterialPreviewClient::onClientLogout);
         NeoForge.EVENT_BUS.addListener(HologramRenderer::onExtractLevelRenderState);
         NeoForge.EVENT_BUS.addListener(HologramRenderer::onSubmitCustomGeometry);
     }

@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.victorbrndls.netpaste.command.NetPasteCommands;
 import com.victorbrndls.netpaste.network.ModNetworking;
 import com.victorbrndls.netpaste.paste.AutocraftQueueManager;
+import com.victorbrndls.netpaste.paste.MaterialPreviewService;
 import com.victorbrndls.netpaste.registry.ModCreativeTabs;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
@@ -30,6 +31,8 @@ public class NetPaste {
         NeoForge.EVENT_BUS.addListener(AutocraftQueueManager::onServerTick);
         NeoForge.EVENT_BUS.addListener(AutocraftQueueManager::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(AutocraftQueueManager::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(MaterialPreviewService::onPlayerLogout);
+        NeoForge.EVENT_BUS.addListener(MaterialPreviewService::onServerStopping);
         NeoForge.EVENT_BUS.addListener(NetPasteCommands::onRegisterCommands);
 
         LOGGER.info("NetPaste initialized");

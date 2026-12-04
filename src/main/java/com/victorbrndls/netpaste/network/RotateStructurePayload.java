@@ -2,6 +2,7 @@ package com.victorbrndls.netpaste.network;
 
 import com.victorbrndls.netpaste.NetPaste;
 import com.victorbrndls.netpaste.item.NetPasteToolItem;
+import com.victorbrndls.netpaste.paste.MaterialPreviewService;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
@@ -48,6 +49,8 @@ public record RotateStructurePayload(boolean counterClockwise) implements Custom
         } else {
             stack.set(ModDataComponents.PASTE_ROTATION.get(), next);
         }
+
+        MaterialPreviewService.clearPlayerCooldown(player.getUUID());
 
         player.sendOverlayMessage(Component.translatable(
                 "message.netpaste.rotated",

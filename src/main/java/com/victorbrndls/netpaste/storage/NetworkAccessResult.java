@@ -1,6 +1,10 @@
 package com.victorbrndls.netpaste.storage;
 
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.util.ByIdMap;
 
 /**
  * Outcome of resolving a linked storage network for a player.
@@ -23,6 +27,11 @@ public sealed interface NetworkAccessResult permits NetworkAccessResult.Connecte
         NETWORK_OFFLINE("message.netpaste.network.offline"),
         OUT_OF_RANGE("message.netpaste.network.out_of_range"),
         NO_PERMISSION("message.netpaste.network.no_permission");
+
+        public static final StreamCodec<ByteBuf, FailureReason> STREAM_CODEC = ByteBufCodecs.idMapper(
+                ByIdMap.continuous(Enum::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO),
+                Enum::ordinal
+        );
 
         private final String translationKey;
 

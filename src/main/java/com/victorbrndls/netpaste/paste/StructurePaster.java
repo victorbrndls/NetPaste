@@ -1,6 +1,8 @@
 package com.victorbrndls.netpaste.paste;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.paste.PastePlanner.PastePlan;
+import com.victorbrndls.netpaste.paste.PastePlanner.PlannedPlacement;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.storage.LinkedNetwork;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult;
@@ -12,7 +14,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,73 +44,15 @@ public final class StructurePaster {
             BlockPos clickedPos,
             Direction clickedFace
     ) {
-        BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace, rotation);
-        List<BlockState> palette = structure.rotatedPalette(rotation);
-
-        List<CandidatePlacement> candidates = new ArrayList<>();
-        Map<BlockPos, BlockState> candidateBlocks = new LinkedHashMap<>();
-        int skipped = 0;
-
-        for (CopiedStructure.BlockEntry entry : structure.blocks()) {
-            if (entry.stateIndex() < 0 || entry.stateIndex() >= palette.size()) {
-                skipped++;
-                continue;
-            }
-            BlockPos targetPos = origin.offset(
-                    structure.rotatedX(entry.x(), entry.z(), rotation),
-                    entry.y(),
-                    structure.rotatedZ(entry.x(), entry.z(), rotation)
-            );
-            if (!level.isInWorldBounds(targetPos)) {
-                skipped++;
-                continue;
-            }
-            BlockState existing = level.getBlockState(targetPos);
-            if (!existing.canBeReplaced()) {
-                skipped++;
-                continue;
-            }
-            BlockState originalState = palette.get(entry.stateIndex());
-            if (BlockItemRequirements.isUnsupportedInSurvival(originalState)) {
-                skipped++;
-                continue;
-            }
-            BlockState sanitizedState = BlockItemRequirements.sanitizeForSurvival(originalState);
-            if (existing.equals(sanitizedState)) {
-                skipped++;
-                continue;
-            }
-
-            BlockPos immutablePos = targetPos.immutable();
-            candidates.add(new CandidatePlacement(immutablePos, originalState, sanitizedState));
-            candidateBlocks.put(immutablePos, originalState);
-        }
-
-        List<PlannedPlacement> plannedPlacements = new ArrayList<>(candidates.size());
-        Map<Item, Integer> requiredItems = new LinkedHashMap<>();
-
-        for (CandidatePlacement candidate : candidates) {
-            Optional<Map<Item, Integer>> costOpt = BlockItemRequirements.resolveBlockCost(
-                    level,
-                    candidate.pos(),
-                    candidate.originalState(),
-                    candidateBlocks
-            );
-            if (costOpt.isEmpty()) {
-                skipped++;
-                continue;
-            }
-            Map<Item, Integer> cost = costOpt.get();
-            plannedPlacements.add(new PlannedPlacement(candidate.pos(), candidate.sanitizedState(), cost));
-            for (Map.Entry<Item, Integer> costEntry : cost.entrySet()) {
-                requiredItems.merge(costEntry.getKey(), costEntry.getValue(), Integer::sum);
-            }
-        }
-
-        if (plannedPlacements.isEmpty()) {
+        PastePlan plan = PastePlanner.plan(level, structure, rotation, clickedPos, clickedFace);
+        int skipped = plan.skippedBlocks();
+        if (plan.isEmpty()) {
             player.sendOverlayMessage(Component.translatable("message.netpaste.pasted_nothing", skipped).withStyle(ChatFormatting.YELLOW));
             return;
         }
+
+        List<PlannedPlacement> plannedPlacements = plan.placements();
+        Map<Item, Integer> requiredItems = plan.requiredItems();
 
         NetworkAccessResult networkResult = StorageNetworkManager.resolve(toolStack, player);
         StorageNetworkHandle networkHandle = networkResult instanceof NetworkAccessResult.Connected connected
@@ -146,6 +89,7 @@ public final class StructurePaster {
             LinkedNetwork linkedNetwork = toolStack.get(ModDataComponents.LINKED_NETWORK);
             if (networkHandle != null && linkedNetwork != null) {
                 AutocraftQueueManager.handleMissingMaterials(level, player, linkedNetwork, networkHandle, missingItems);
+                MaterialPreviewService.clearPlayerCooldown(player.getUUID());
             } else {
                 reportMissingMaterials(player, missingItems, networkFailure);
             }
@@ -211,6 +155,7 @@ public final class StructurePaster {
         }
 
         sendPasteSummary(player, placed, skipped, totalFromNetwork, totalFromInventory, networkHandle);
+        MaterialPreviewService.clearPlayerCooldown(player.getUUID());
     }
 
     private static void rollback(
@@ -374,10 +319,6 @@ public final class StructurePaster {
             player.sendOverlayMessage(Component.translatable("message.netpaste.pasted_partial", placed, skipped).withStyle(color));
         }
     }
-
-    private record CandidatePlacement(BlockPos pos, BlockState originalState, BlockState sanitizedState) {}
-
-    private record PlannedPlacement(BlockPos pos, BlockState sanitizedState, Map<Item, Integer> cost) {}
 
     record MissingItem(Item item, int needed, int available, int missing) {}
 }
