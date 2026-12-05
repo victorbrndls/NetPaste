@@ -85,6 +85,16 @@ repositories {
         }
     }
 
+    // JEI
+    maven {
+        name = 'BlameJared'
+        url = uri('https://maven.blamejared.com')
+        content {
+            includeGroup 'mezz.jei'
+            includeGroupByRegex 'net\\.mezzdev.*'
+        }
+    }
+
     // Fallback / additional mod artifacts
     maven {
         name = 'Modrinth'
@@ -103,6 +113,9 @@ dependencies {
     // Refined Storage (optional integration)
     compileOnly "com.refinedmods.refinedstorage:refinedstorage-neoforge:${rs_version}"
     localRuntime "com.refinedmods.refinedstorage:refinedstorage-neoforge:${rs_version}"
+
+    // JEI (dev runtime recipe viewer)
+    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
