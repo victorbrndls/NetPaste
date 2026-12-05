@@ -1,11 +1,17 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2"
+    }
+  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_ender_pearl": {
+    "has_engineering_processor": {
       "conditions": {
         "items": [
           {
-            "items": "minecraft:ender_pearl"
+            "items": "ae2:engineering_processor"
           }
         ]
       },
@@ -13,7 +19,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "netpaste:netpaste_tool"
+        "recipe": "netpaste:netpaste_tool_ae2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +27,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_ender_pearl"
+      "has_engineering_processor"
     ]
   ],
   "rewards": {
     "recipes": [
-      "netpaste:netpaste_tool"
+      "netpaste:netpaste_tool_ae2"
     ]
   }
 }

@@ -1,0 +1,38 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "refinedstorage"
+    }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_advanced_processor": {
+      "conditions": {
+        "items": [
+          {
+            "items": "refinedstorage:advanced_processor"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "netpaste:netpaste_tool_rs"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_advanced_processor"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "netpaste:netpaste_tool_rs"
+    ]
+  }
+}

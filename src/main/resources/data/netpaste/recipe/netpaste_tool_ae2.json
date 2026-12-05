@@ -1,17 +1,24 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2"
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
+  "group": "netpaste:netpaste_tool",
   "key": {
-    "D": "minecraft:diamond",
     "E": "minecraft:ender_pearl",
-    "G": "minecraft:gold_ingot",
+    "F": "ae2:fluix_crystal",
     "I": "minecraft:iron_ingot",
+    "P": "ae2:engineering_processor",
     "R": "minecraft:redstone"
   },
   "pattern": [
-    " RD",
+    " RP",
     "IER",
-    "GI "
+    "FI "
   ],
   "result": {
     "id": "netpaste:netpaste_tool"
