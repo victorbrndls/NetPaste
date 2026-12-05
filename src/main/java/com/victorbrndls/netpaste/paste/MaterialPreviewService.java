@@ -25,7 +25,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -67,9 +66,8 @@ public final class MaterialPreviewService {
             return;
         }
 
-        ItemStack tool = NetPasteToolItem.findHeldTool(player);
-        CopiedStructure structure = tool.isEmpty() ? null : tool.get(ModDataComponents.COPIED_STRUCTURE);
-        if (structure == null) {
+        NetPasteToolItem.ActiveStructure active = NetPasteToolItem.resolveActiveStructure(player);
+        if (active == null) {
             return;
         }
 
@@ -80,10 +78,11 @@ public final class MaterialPreviewService {
 
         LAST_REQUEST_TICK.put(player.getUUID(), gameTime);
 
-        Rotation rotation = NetPasteToolItem.getRotation(tool);
+        CopiedStructure structure = active.structure();
+        Rotation rotation = NetPasteToolItem.getRotation(active.sourceStack());
         PastePlan plan = PastePlanner.plan(level, structure, rotation, payload.clickedPos(), payload.clickedFace());
 
-        LinkedNetwork linked = tool.get(ModDataComponents.LINKED_NETWORK);
+        LinkedNetwork linked = active.toolStack().get(ModDataComponents.LINKED_NETWORK);
         NetworkAccessResult netResult = StorageNetworkManager.resolve(linked, player);
         StorageNetworkHandle handle = netResult instanceof NetworkAccessResult.Connected connected
                 ? connected.handle()

@@ -61,9 +61,9 @@ public final class HologramRenderer {
         }
 
         ClientLevel level = event.getLevel();
-        CopiedStructure structure = tool.get(ModDataComponents.COPIED_STRUCTURE);
-        GlobalPos start = structure == null ? tool.get(ModDataComponents.SELECTION_START) : null;
-        if (structure == null && (start == null || !start.dimension().equals(level.dimension()))) {
+        NetPasteToolItem.ActiveStructure active = NetPasteToolItem.resolveActiveStructure(mc.player);
+        GlobalPos start = active == null ? tool.get(ModDataComponents.SELECTION_START) : null;
+        if (active == null && (start == null || !start.dimension().equals(level.dimension()))) {
             return;
         }
 
@@ -73,8 +73,8 @@ public final class HologramRenderer {
             return;
         }
 
-        if (structure != null) {
-            extractPastePreview(event, mc, level, tool, structure, hit);
+        if (active != null) {
+            extractPastePreview(event, mc, level, active.sourceStack(), active.structure(), hit);
         } else {
             extractSelectionBox(event, start.pos(), hit.getBlockPos());
         }

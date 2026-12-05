@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
@@ -68,9 +67,8 @@ public final class MaterialPreviewClient {
             return;
         }
 
-        ItemStack tool = NetPasteToolItem.findHeldTool(mc.player);
-        CopiedStructure structure = tool.isEmpty() ? null : tool.get(ModDataComponents.COPIED_STRUCTURE);
-        if (structure == null) {
+        NetPasteToolItem.ActiveStructure active = NetPasteToolItem.resolveActiveStructure(mc.player);
+        if (active == null) {
             reset();
             return;
         }
@@ -85,13 +83,15 @@ public final class MaterialPreviewClient {
         aiming = true;
         ticksSinceLastRequest++;
 
-        Rotation rotation = NetPasteToolItem.getRotation(tool);
-        LinkedNetwork linked = tool.get(ModDataComponents.LINKED_NETWORK);
+        CopiedStructure structure = active.structure();
+        Rotation rotation = NetPasteToolItem.getRotation(active.sourceStack());
+        LinkedNetwork linked = active.toolStack().get(ModDataComponents.LINKED_NETWORK);
         ResourceKey<Level> dimension = mc.level.dimension();
         BlockPos clickedPos = hit.getBlockPos().immutable();
         Direction clickedFace = hit.getDirection();
 
-        boolean structureOrDimensionChanged = structure != lastStructure || !Objects.equals(dimension, lastDimension);
+        boolean structureOrDimensionChanged = !Objects.equals(structure, lastStructure)
+                || !Objects.equals(dimension, lastDimension);
         boolean majorChange = latestResponse == null
                 || structureOrDimensionChanged
                 || rotation != lastRotation
@@ -124,11 +124,7 @@ public final class MaterialPreviewClient {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        ItemStack tool = NetPasteToolItem.findHeldTool(mc.player);
-        if (tool.isEmpty() || tool.get(ModDataComponents.COPIED_STRUCTURE) == null) {
+        if (mc.player == null || NetPasteToolItem.resolveActiveStructure(mc.player) == null) {
             return;
         }
         lastReceivedRequestId = payload.requestId();

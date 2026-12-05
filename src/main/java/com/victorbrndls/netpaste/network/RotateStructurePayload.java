@@ -37,17 +37,18 @@ public record RotateStructurePayload(boolean counterClockwise) implements Custom
 
     public static void handleServer(RotateStructurePayload payload, IPayloadContext context) {
         Player player = context.player();
-        ItemStack stack = NetPasteToolItem.findHeldTool(player);
-        if (stack.isEmpty() || stack.get(ModDataComponents.COPIED_STRUCTURE) == null) {
+        NetPasteToolItem.ActiveStructure active = NetPasteToolItem.resolveActiveStructure(player);
+        if (active == null) {
             return;
         }
 
+        ItemStack source = active.sourceStack();
         Rotation delta = payload.counterClockwise() ? Rotation.COUNTERCLOCKWISE_90 : Rotation.CLOCKWISE_90;
-        Rotation next = NetPasteToolItem.getRotation(stack).getRotated(delta);
+        Rotation next = NetPasteToolItem.getRotation(source).getRotated(delta);
         if (next == Rotation.NONE) {
-            stack.remove(ModDataComponents.PASTE_ROTATION.get());
+            source.remove(ModDataComponents.PASTE_ROTATION.get());
         } else {
-            stack.set(ModDataComponents.PASTE_ROTATION.get(), next);
+            source.set(ModDataComponents.PASTE_ROTATION.get(), next);
         }
 
         MaterialPreviewService.clearPlayerCooldown(player.getUUID());

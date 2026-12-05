@@ -1,6 +1,9 @@
 {
   "itemGroup.netpaste.main": "NetPaste",
   "item.netpaste.netpaste_tool": "NetPaste Tool",
+  "item.netpaste.schematic": "Schematic",
+  "item.netpaste.schematic.empty": "Empty Schematic",
+  "item.netpaste.schematic.filled": "Schematic",
 
   "key.category.netpaste.general": "NetPaste",
   "key.netpaste.rotate": "Rotate Preview",
@@ -46,6 +49,9 @@
   "message.netpaste.cleared": "Cleared NetPaste selection",
   "message.netpaste.cleared_with_crafts": "Cleared NetPaste selection (cancelled %s pending crafts)",
   "message.netpaste.nothing_to_clear": "Nothing to clear",
+  "message.netpaste.schematic.saved": "Saved schematic (%sx%sx%s, %s blocks)",
+  "message.netpaste.schematic.cleared": "Cleared schematic",
+  "message.netpaste.schematic.offhand_clear_hint": "Remove schematic from offhand to clear tool",
 
   "message.netpaste.autocraft.checking": "Checking autocrafting for %s missing item types in %s...",
   "message.netpaste.autocraft.already_checking": "Already queuing autocrafting for this network...",
@@ -116,6 +122,12 @@
   "tooltip.netpaste.copied_hint": "Right-click a block to paste",
   "tooltip.netpaste.rotate_hint": "Press R or Shift + Scroll to rotate",
   "tooltip.netpaste.clear_hint": "Shift + Right-click to clear",
+  "tooltip.netpaste.schematic.empty_offhand_hint": "Hold in offhand with a copied NetPaste Tool and Right-click to save",
+  "tooltip.netpaste.schematic.empty_inventory_hint": "Or Right-click onto a NetPaste Tool or Schematic in inventory",
+  "tooltip.netpaste.schematic.contents": "Structure: %sx%sx%s (%s blocks)",
+  "tooltip.netpaste.schematic.paste_hint": "Hold in offhand with NetPaste Tool to preview & paste",
+  "tooltip.netpaste.schematic.inventory_hint": "Right-click onto Tool to load, or Empty Schematic to duplicate",
+  "tooltip.netpaste.schematic.clear_hint": "Hold alone and Shift + Right-click to clear",
 
   "hud.netpaste.title": "Materials",
   "hud.netpaste.blocks": "%s blocks",

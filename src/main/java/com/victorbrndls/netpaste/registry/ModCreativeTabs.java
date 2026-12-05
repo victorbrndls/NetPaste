@@ -17,7 +17,10 @@ public final class ModCreativeTabs {
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup." + NetPaste.MOD_ID + ".main"))
                     .icon(() -> new ItemStack(ModItems.NETPASTE_TOOL.get()))
-                    .displayItems((parameters, output) -> output.accept(ModItems.NETPASTE_TOOL.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(ModItems.NETPASTE_TOOL.get());
+                        output.accept(ModItems.SCHEMATIC.get());
+                    })
                     .build());
 
     private ModCreativeTabs() {}

@@ -5,6 +5,7 @@ A Minecraft mod that adds a multiblock copy/paste tool linked directly to your *
 ## Features
 
 - **Multiblock Copy & Paste:** Select two corners to copy structures up to `64×64×64` (max `32,768` blocks) with a `20`-block raycast reach.
+- **Saved Schematics:** Store copied structures on physical **Schematic** items (crafted with Paper + Lapis Lazuli, renameable in an Anvil) for offhand direct-pasting, inventory loading/duplicating, and sharing.
 - **Ghost Hologram Preview & Rotation:** Preview placement with a translucent hologram (cyan when valid, red for blocked positions), rotated in `90°` horizontal steps and placed flush and centered on the clicked block face.
 - **Storage Network Linking:** Bind the **NetPaste Tool** to an **Applied Energistics 2** network (Controller, Wireless Access Point, or AE2's Wireless Access Point link slot) or a **Refined Storage** network (Controller or Wireless Transmitter).
 - **Survival Material Extraction:** Pulls required blocks from the linked network first, falling back to your player inventory, with transactional rollback and refunds if extraction or placement fails.
@@ -18,6 +19,11 @@ A Minecraft mod that adds a multiblock copy/paste tool linked directly to your *
 - **`R` / `Shift + R` / `Shift + Mouse Scroll`:** Rotate the paste preview clockwise or counter-clockwise in `90°` steps.
 - **`Right-click` target block face:** Paste the copied structure (or queue autocrafting in Survival when linked and materials are missing).
 - **`Shift + Right-click` any other block or air:** Clear the current selection or copied structure and cancel pending NetPaste autocraft queue entries (preserves the linked network).
+- **Schematics (Offhand & Inventory):**
+  - Hold a copied **NetPaste Tool** with an **Empty Schematic** in the opposite hand and **`Right-click`** to move the structure into the schematic.
+  - Hold a **Schematic** in the opposite hand alongside a linked **NetPaste Tool** to preview, rotate, and direct-paste it without overwriting the tool's clipboard.
+  - **`Right-click` in inventory** (bundle-style) between Tool ↔ Empty Schematic to save a copy, Tool ↔ Filled Schematic to load into the tool, or Filled ↔ Empty Schematic to duplicate.
+  - Hold a filled **Schematic** alone and **`Shift + Right-click`** to clear it back to an empty schematic (custom Anvil names are preserved).
 - **`/netpaste cancel`:** Cancel pending NetPaste autocraft queue entries (active network jobs already started continue running).
 
 ## Target Platform

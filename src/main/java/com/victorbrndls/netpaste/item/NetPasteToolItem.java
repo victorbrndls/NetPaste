@@ -2,6 +2,7 @@ package com.victorbrndls.netpaste.item;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
 import com.victorbrndls.netpaste.paste.AutocraftQueueManager;
+import com.victorbrndls.netpaste.paste.MaterialPreviewService;
 import com.victorbrndls.netpaste.paste.StructurePaster;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
 import com.victorbrndls.netpaste.registry.ModItems;
@@ -23,7 +24,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -35,6 +39,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 public class NetPasteToolItem extends Item {
     public static final int MAX_AXIS_SIZE = 64;
@@ -57,26 +62,57 @@ public class NetPasteToolItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
+        InteractionHand otherHand = context.getHand() == InteractionHand.MAIN_HAND
+                ? InteractionHand.OFF_HAND
+                : InteractionHand.MAIN_HAND;
+        ItemStack otherStack = player.getItemInHand(otherHand);
+
         if (player.isShiftKeyDown()) {
             if (tryLinkNetwork(level, player, stack, context.getClickedPos(), context.getClickedFace())) {
+                return InteractionResult.SUCCESS_SERVER;
+            }
+            if (SchematicItem.isFilledSchematic(otherStack)) {
+                handleOffhandSchematicShiftClear(player);
                 return InteractionResult.SUCCESS_SERVER;
             }
             clearTool(stack, player);
             return InteractionResult.SUCCESS_SERVER;
         }
 
-        interactWithBlock(level, player, stack, context.getClickedPos(), context.getClickedFace());
+        if (SchematicItem.isEmptySchematic(otherStack) && stack.get(ModDataComponents.COPIED_STRUCTURE) != null) {
+            saveToolToSchematicInWorld(level, player, stack, otherStack);
+            return InteractionResult.SUCCESS_SERVER;
+        }
+
+        interactWithBlock(level, player, stack, otherStack, context.getClickedPos(), context.getClickedFace());
         return InteractionResult.SUCCESS_SERVER;
     }
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        InteractionHand otherHand = hand == InteractionHand.MAIN_HAND
+                ? InteractionHand.OFF_HAND
+                : InteractionHand.MAIN_HAND;
+        ItemStack otherStack = player.getItemInHand(otherHand);
+
         if (player.isShiftKeyDown()) {
             if (level.isClientSide()) {
                 return InteractionResult.SUCCESS;
             }
-            clearTool(stack, player);
+            if (SchematicItem.isFilledSchematic(otherStack)) {
+                handleOffhandSchematicShiftClear(player);
+            } else {
+                clearTool(stack, player);
+            }
+            return InteractionResult.SUCCESS_SERVER;
+        }
+
+        if (SchematicItem.isEmptySchematic(otherStack) && stack.get(ModDataComponents.COPIED_STRUCTURE) != null) {
+            if (level.isClientSide()) {
+                return InteractionResult.SUCCESS;
+            }
+            saveToolToSchematicInWorld(level, player, stack, otherStack);
             return InteractionResult.SUCCESS_SERVER;
         }
 
@@ -88,8 +124,74 @@ public class NetPasteToolItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        interactWithBlock(level, player, stack, hit.getBlockPos(), hit.getDirection());
+        interactWithBlock(level, player, stack, otherStack, hit.getBlockPos(), hit.getDirection());
         return InteractionResult.SUCCESS_SERVER;
+    }
+
+    @Override
+    public boolean overrideStackedOnOther(
+            ItemStack self,
+            Slot slot,
+            ClickAction clickAction,
+            Player player
+    ) {
+        if (clickAction != ClickAction.SECONDARY || self.getCount() != 1) {
+            return false;
+        }
+        ItemStack slotStack = slot.getItem();
+
+        CopiedStructure toolStructure = self.get(ModDataComponents.COPIED_STRUCTURE);
+        if (toolStructure != null && SchematicItem.isEmptySchematic(slotStack)) {
+            if (!slot.allowModification(player)) {
+                return false;
+            }
+            SchematicItem.saveIntoSchematic(player, slotStack, toolStructure, getRotation(self));
+            slot.setChanged();
+            SchematicItem.broadcastContainerChanges(player);
+            player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 0.7F, 1.0F);
+            return true;
+        }
+
+        if (SchematicItem.isFilledSchematic(slotStack)) {
+            loadSchematicIntoTool(player, self, slotStack);
+            SchematicItem.broadcastContainerChanges(player);
+            player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 0.7F, 1.15F);
+            return true;
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean overrideOtherStackedOnMe(
+            ItemStack self,
+            ItemStack other,
+            Slot slot,
+            ClickAction clickAction,
+            Player player,
+            SlotAccess carriedItem
+    ) {
+        if (clickAction != ClickAction.SECONDARY || self.getCount() != 1) {
+            return false;
+        }
+
+        CopiedStructure toolStructure = self.get(ModDataComponents.COPIED_STRUCTURE);
+        if (toolStructure != null && SchematicItem.isEmptySchematic(other)) {
+            SchematicItem.saveIntoCarriedSchematic(player, other, carriedItem, toolStructure, getRotation(self));
+            SchematicItem.broadcastContainerChanges(player);
+            player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 0.7F, 1.0F);
+            return true;
+        }
+
+        if (SchematicItem.isFilledSchematic(other) && slot.allowModification(player)) {
+            loadSchematicIntoTool(player, self, other);
+            slot.setChanged();
+            SchematicItem.broadcastContainerChanges(player);
+            player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 0.7F, 1.15F);
+            return true;
+        }
+
+        return false;
     }
 
     public static BlockHitResult raycastBlock(Level level, Player player, float partialTick) {
@@ -104,9 +206,28 @@ public class NetPasteToolItem extends Item {
             Level level,
             Player player,
             ItemStack stack,
+            ItemStack otherStack,
             BlockPos clickedPos,
             Direction clickedFace
     ) {
+        if (SchematicItem.isFilledSchematic(otherStack)) {
+            CopiedStructure schematicStructure = otherStack.get(ModDataComponents.COPIED_STRUCTURE);
+            if (schematicStructure != null
+                    && level instanceof ServerLevel serverLevel
+                    && player instanceof ServerPlayer serverPlayer) {
+                StructurePaster.paste(
+                        serverLevel,
+                        serverPlayer,
+                        stack,
+                        schematicStructure,
+                        getRotation(otherStack),
+                        clickedPos,
+                        clickedFace
+                );
+            }
+            return;
+        }
+
         CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
         if (structure != null) {
             if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
@@ -193,7 +314,7 @@ public class NetPasteToolItem extends Item {
         }
     }
 
-    private static boolean tryLinkNetwork(
+    static boolean tryLinkNetwork(
             Level level,
             Player player,
             ItemStack stack,
@@ -298,7 +419,7 @@ public class NetPasteToolItem extends Item {
         ).withStyle(ChatFormatting.GREEN));
     }
 
-    private static void clearTool(ItemStack stack, Player player) {
+    static void clearTool(ItemStack stack, Player player) {
         boolean removedStart = stack.remove(ModDataComponents.SELECTION_START.get()) != null;
         boolean removedStructure = stack.remove(ModDataComponents.COPIED_STRUCTURE.get()) != null;
         stack.remove(ModDataComponents.PASTE_ROTATION.get());
@@ -323,6 +444,77 @@ public class NetPasteToolItem extends Item {
                     .withStyle(ChatFormatting.YELLOW));
         } else {
             player.sendOverlayMessage(Component.translatable("message.netpaste.nothing_to_clear").withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    static void handleOffhandSchematicShiftClear(Player player) {
+        AutocraftQueueManager.CancelResult cancelResult = !player.level().isClientSide()
+                ? AutocraftQueueManager.cancelPlayerQueues(player.getUUID())
+                : new AutocraftQueueManager.CancelResult(0, 0);
+
+        if (cancelResult.cancelledPending() > 0) {
+            player.sendOverlayMessage(Component.translatable(
+                    "message.netpaste.autocraft.cancelled",
+                    cancelResult.cancelledPending()
+            ).withStyle(ChatFormatting.YELLOW));
+        } else if (cancelResult.stoppedWatching() > 0) {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.autocraft.stopped_watching")
+                    .withStyle(ChatFormatting.YELLOW));
+        } else {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.schematic.offhand_clear_hint")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    static void saveToolToSchematicInWorld(
+            Level level,
+            Player player,
+            ItemStack toolStack,
+            ItemStack schematicStack
+    ) {
+        CopiedStructure structure = toolStack.get(ModDataComponents.COPIED_STRUCTURE);
+        if (structure == null) {
+            return;
+        }
+        Rotation rotation = getRotation(toolStack);
+        SchematicItem.saveIntoSchematic(player, schematicStack, structure, rotation);
+        toolStack.remove(ModDataComponents.COPIED_STRUCTURE.get());
+        toolStack.remove(ModDataComponents.PASTE_ROTATION.get());
+        MaterialPreviewService.clearPlayerCooldown(player.getUUID());
+
+        level.playSound(
+                null,
+                player.getX(),
+                player.getY(),
+                player.getZ(),
+                SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
+                SoundSource.PLAYERS,
+                0.7F,
+                1.0F
+        );
+        Vec3i size = structure.size();
+        player.sendOverlayMessage(Component.translatable(
+                "message.netpaste.schematic.saved",
+                size.getX(), size.getY(), size.getZ(), structure.blockCount()
+        ).withStyle(ChatFormatting.GREEN));
+    }
+
+    static void loadSchematicIntoTool(Player player, ItemStack toolStack, ItemStack schematicStack) {
+        CopiedStructure structure = schematicStack.get(ModDataComponents.COPIED_STRUCTURE);
+        if (structure == null) {
+            return;
+        }
+        toolStack.remove(ModDataComponents.SELECTION_START.get());
+        toolStack.set(ModDataComponents.COPIED_STRUCTURE.get(), structure);
+        Rotation rotation = getRotation(schematicStack);
+        if (rotation == Rotation.NONE) {
+            toolStack.remove(ModDataComponents.PASTE_ROTATION.get());
+        } else {
+            toolStack.set(ModDataComponents.PASTE_ROTATION.get(), rotation);
+        }
+        if (!player.level().isClientSide()) {
+            AutocraftQueueManager.clearPassiveWatches(player.getUUID());
+            MaterialPreviewService.clearPlayerCooldown(player.getUUID());
         }
     }
 
@@ -353,4 +545,46 @@ public class NetPasteToolItem extends Item {
         }
         return ItemStack.EMPTY;
     }
+
+    /**
+     * Resolves the currently active structure for previewing, rotating, and pasting.
+     * Prioritizes a filled Schematic held in the opposite hand over the tool's own clipboard.
+     */
+    public static @Nullable ActiveStructure resolveActiveStructure(Player player) {
+        ItemStack mainHand = player.getMainHandItem();
+        ItemStack offhand = player.getOffhandItem();
+
+        ItemStack tool;
+        ItemStack other;
+        if (mainHand.is(ModItems.NETPASTE_TOOL)) {
+            tool = mainHand;
+            other = offhand;
+        } else if (offhand.is(ModItems.NETPASTE_TOOL)) {
+            tool = offhand;
+            other = mainHand;
+        } else {
+            return null;
+        }
+
+        if (SchematicItem.isFilledSchematic(other)) {
+            CopiedStructure schematicStructure = other.get(ModDataComponents.COPIED_STRUCTURE);
+            if (schematicStructure != null) {
+                return new ActiveStructure(tool, other, schematicStructure, true);
+            }
+        }
+
+        CopiedStructure toolStructure = tool.get(ModDataComponents.COPIED_STRUCTURE);
+        if (toolStructure != null) {
+            return new ActiveStructure(tool, tool, toolStructure, false);
+        }
+
+        return null;
+    }
+
+    public record ActiveStructure(
+            ItemStack toolStack,
+            ItemStack sourceStack,
+            CopiedStructure structure,
+            boolean fromSchematic
+    ) {}
 }
