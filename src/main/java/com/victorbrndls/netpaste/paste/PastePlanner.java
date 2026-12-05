@@ -27,6 +27,17 @@ public final class PastePlanner {
             BlockPos clickedPos,
             Direction clickedFace
     ) {
+        return plan(level, structure, rotation, clickedPos, clickedFace, false);
+    }
+
+    public static PastePlan plan(
+            ServerLevel level,
+            CopiedStructure structure,
+            Rotation rotation,
+            BlockPos clickedPos,
+            Direction clickedFace,
+            boolean creative
+    ) {
         BlockPos origin = structure.computePasteOrigin(clickedPos, clickedFace, rotation);
         List<BlockState> palette = structure.rotatedPalette(rotation);
 
@@ -54,6 +65,15 @@ public final class PastePlanner {
                 continue;
             }
             BlockState originalState = palette.get(entry.stateIndex());
+            if (creative) {
+                if (originalState.isAir() || existing.equals(originalState)) {
+                    skipped++;
+                    continue;
+                }
+                candidates.add(new CandidatePlacement(targetPos.immutable(), originalState, originalState));
+                continue;
+            }
+
             if (BlockItemRequirements.isUnsupportedInSurvival(originalState)) {
                 skipped++;
                 continue;
@@ -67,6 +87,14 @@ public final class PastePlanner {
             BlockPos immutablePos = targetPos.immutable();
             candidates.add(new CandidatePlacement(immutablePos, originalState, sanitizedState));
             candidateBlocks.put(immutablePos, originalState);
+        }
+
+        if (creative) {
+            List<PlannedPlacement> creativePlacements = new ArrayList<>(candidates.size());
+            for (CandidatePlacement candidate : candidates) {
+                creativePlacements.add(new PlannedPlacement(candidate.pos(), candidate.sanitizedState(), Map.of()));
+            }
+            return new PastePlan(origin, List.copyOf(creativePlacements), Map.of(), skipped);
         }
 
         List<PlannedPlacement> plannedPlacements = new ArrayList<>(candidates.size());

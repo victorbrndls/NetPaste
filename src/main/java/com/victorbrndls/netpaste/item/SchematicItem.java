@@ -139,17 +139,18 @@ public class SchematicItem extends Item {
                 : InteractionHand.MAIN_HAND;
         ItemStack otherStack = player.getItemInHand(otherHand);
 
-        if (otherStack.is(ModItems.NETPASTE_TOOL)) {
+        if (NetPasteToolItem.isTool(otherStack)) {
             if (player.isShiftKeyDown()) {
                 if (level.isClientSide()) {
                     return InteractionResult.SUCCESS;
                 }
-                if (NetPasteToolItem.tryLinkNetwork(
-                        level, player, otherStack, context.getClickedPos(), context.getClickedFace())) {
+                if (!NetPasteToolItem.isCreativeTool(otherStack)
+                        && NetPasteToolItem.tryLinkNetwork(
+                                level, player, otherStack, context.getClickedPos(), context.getClickedFace())) {
                     return InteractionResult.SUCCESS_SERVER;
                 }
                 if (hasStructure(stack)) {
-                    NetPasteToolItem.handleOffhandSchematicShiftClear(player);
+                    NetPasteToolItem.handleOffhandSchematicShiftClear(player, otherStack);
                 } else {
                     NetPasteToolItem.clearTool(otherStack, player);
                 }
@@ -205,13 +206,13 @@ public class SchematicItem extends Item {
                 : InteractionHand.MAIN_HAND;
         ItemStack otherStack = player.getItemInHand(otherHand);
 
-        if (otherStack.is(ModItems.NETPASTE_TOOL)) {
+        if (NetPasteToolItem.isTool(otherStack)) {
             if (player.isShiftKeyDown()) {
                 if (level.isClientSide()) {
                     return InteractionResult.SUCCESS;
                 }
                 if (hasStructure(stack)) {
-                    NetPasteToolItem.handleOffhandSchematicShiftClear(player);
+                    NetPasteToolItem.handleOffhandSchematicShiftClear(player, otherStack);
                 } else {
                     NetPasteToolItem.clearTool(otherStack, player);
                 }

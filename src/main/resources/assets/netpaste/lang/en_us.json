@@ -1,6 +1,7 @@
 {
   "itemGroup.netpaste.main": "NetPaste",
   "item.netpaste.netpaste_tool": "NetPaste Tool",
+  "item.netpaste.creative_netpaste_tool": "Creative NetPaste Tool",
   "item.netpaste.schematic": "Schematic",
   "item.netpaste.schematic.empty": "Empty Schematic",
   "item.netpaste.schematic.filled": "Schematic",
@@ -114,6 +115,7 @@
   "tooltip.netpaste.linked_dim": "Linked: %s (%s, %s, %s) [%s]",
   "tooltip.netpaste.unlinked": "Network: Unlinked",
   "tooltip.netpaste.link_hint": "Shift + Right-click a Controller or Wireless AP to link",
+  "tooltip.netpaste.creative_mode": "Creative Mode — No network or materials required",
   "tooltip.netpaste.idle": "Right-click a block to set the first corner",
   "tooltip.netpaste.corner1": "First corner: (%s, %s, %s)",
   "tooltip.netpaste.corner1_hint": "Right-click another block to copy",

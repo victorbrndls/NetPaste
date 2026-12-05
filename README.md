@@ -10,6 +10,7 @@ A Minecraft mod that adds a multiblock copy/paste tool linked directly to your *
 - **Storage Network Linking:** Bind the **NetPaste Tool** to an **Applied Energistics 2** network (Controller, Wireless Access Point, or AE2's Wireless Access Point link slot) or a **Refined Storage** network (Controller or Wireless Transmitter).
 - **Survival Material Extraction:** Pulls required blocks from the linked network first, falling back to your player inventory, with transactional rollback and refunds if extraction or placement fails.
 - **Autocrafting Job Queueing:** Automatically checks and queues autocrafting jobs for missing materials on both AE2 and Refined Storage—including an overflow queue that submits remaining AE2 jobs as Crafting CPUs free up, cancellable via `/netpaste cancel`.
+- **Creative NetPaste Tool:** A creative-only variant (no crafting recipe) that copies, previews, rotates, and pastes structures freely without requiring an AE2/Refined Storage link or inventory materials.
 
 ## Controls & Usage
 

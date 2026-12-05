@@ -1,6 +1,7 @@
 package com.victorbrndls.netpaste.paste;
 
 import com.victorbrndls.netpaste.data.CopiedStructure;
+import com.victorbrndls.netpaste.item.NetPasteToolItem;
 import com.victorbrndls.netpaste.paste.PastePlanner.PastePlan;
 import com.victorbrndls.netpaste.paste.PastePlanner.PlannedPlacement;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
@@ -44,7 +45,8 @@ public final class StructurePaster {
             BlockPos clickedPos,
             Direction clickedFace
     ) {
-        PastePlan plan = PastePlanner.plan(level, structure, rotation, clickedPos, clickedFace);
+        boolean creative = NetPasteToolItem.isCreativeTool(toolStack);
+        PastePlan plan = PastePlanner.plan(level, structure, rotation, clickedPos, clickedFace, creative);
         int skipped = plan.skippedBlocks();
         if (plan.isEmpty()) {
             player.sendOverlayMessage(Component.translatable("message.netpaste.pasted_nothing", skipped).withStyle(ChatFormatting.YELLOW));
@@ -52,6 +54,19 @@ public final class StructurePaster {
         }
 
         List<PlannedPlacement> plannedPlacements = plan.placements();
+        if (creative) {
+            int placed = 0;
+            for (PlannedPlacement placement : plannedPlacements) {
+                if (level.setBlock(placement.pos(), placement.sanitizedState(), Block.UPDATE_ALL)) {
+                    placed++;
+                } else {
+                    skipped++;
+                }
+            }
+            sendPasteSummary(player, placed, skipped, 0, 0, null);
+            return;
+        }
+
         Map<Item, Integer> requiredItems = plan.requiredItems();
 
         NetworkAccessResult networkResult = StorageNetworkManager.resolve(toolStack, player);

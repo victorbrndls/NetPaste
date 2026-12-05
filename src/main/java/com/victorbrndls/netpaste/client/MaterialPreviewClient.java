@@ -68,7 +68,7 @@ public final class MaterialPreviewClient {
         }
 
         NetPasteToolItem.ActiveStructure active = NetPasteToolItem.resolveActiveStructure(mc.player);
-        if (active == null) {
+        if (active == null || NetPasteToolItem.isCreativeTool(active.toolStack())) {
             reset();
             return;
         }
@@ -124,7 +124,8 @@ public final class MaterialPreviewClient {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || NetPasteToolItem.resolveActiveStructure(mc.player) == null) {
+        NetPasteToolItem.ActiveStructure active = mc.player != null ? NetPasteToolItem.resolveActiveStructure(mc.player) : null;
+        if (active == null || NetPasteToolItem.isCreativeTool(active.toolStack())) {
             return;
         }
         lastReceivedRequestId = payload.requestId();

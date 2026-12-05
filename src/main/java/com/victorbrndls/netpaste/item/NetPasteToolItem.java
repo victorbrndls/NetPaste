@@ -5,7 +5,6 @@ import com.victorbrndls.netpaste.paste.AutocraftQueueManager;
 import com.victorbrndls.netpaste.paste.MaterialPreviewService;
 import com.victorbrndls.netpaste.paste.StructurePaster;
 import com.victorbrndls.netpaste.registry.ModDataComponents;
-import com.victorbrndls.netpaste.registry.ModItems;
 import com.victorbrndls.netpaste.storage.LinkedNetwork;
 import com.victorbrndls.netpaste.storage.NetworkAccessResult;
 import com.victorbrndls.netpaste.storage.NetworkProviderType;
@@ -46,8 +45,27 @@ public class NetPasteToolItem extends Item {
     public static final int MAX_VOLUME = 32_768;
     public static final double MAX_REACH = 20.0;
 
+    private final boolean creative;
+
     public NetPasteToolItem(Properties properties) {
+        this(properties, false);
+    }
+
+    public NetPasteToolItem(Properties properties, boolean creative) {
         super(properties);
+        this.creative = creative;
+    }
+
+    public boolean isCreative() {
+        return creative;
+    }
+
+    public static boolean isTool(ItemStack stack) {
+        return stack.getItem() instanceof NetPasteToolItem;
+    }
+
+    public static boolean isCreativeTool(ItemStack stack) {
+        return stack.getItem() instanceof NetPasteToolItem tool && tool.isCreative();
     }
 
     @Override
@@ -68,11 +86,12 @@ public class NetPasteToolItem extends Item {
         ItemStack otherStack = player.getItemInHand(otherHand);
 
         if (player.isShiftKeyDown()) {
-            if (tryLinkNetwork(level, player, stack, context.getClickedPos(), context.getClickedFace())) {
+            if (!isCreativeTool(stack)
+                    && tryLinkNetwork(level, player, stack, context.getClickedPos(), context.getClickedFace())) {
                 return InteractionResult.SUCCESS_SERVER;
             }
             if (SchematicItem.isFilledSchematic(otherStack)) {
-                handleOffhandSchematicShiftClear(player);
+                handleOffhandSchematicShiftClear(player, stack);
                 return InteractionResult.SUCCESS_SERVER;
             }
             clearTool(stack, player);
@@ -101,7 +120,7 @@ public class NetPasteToolItem extends Item {
                 return InteractionResult.SUCCESS;
             }
             if (SchematicItem.isFilledSchematic(otherStack)) {
-                handleOffhandSchematicShiftClear(player);
+                handleOffhandSchematicShiftClear(player, stack);
             } else {
                 clearTool(stack, player);
             }
@@ -254,7 +273,11 @@ public class NetPasteToolItem extends Item {
             Consumer<Component> builder,
             TooltipFlag tooltipFlag
     ) {
-        appendNetworkTooltip(stack, builder);
+        if (isCreativeTool(stack)) {
+            builder.accept(Component.translatable("tooltip.netpaste.creative_mode").withStyle(ChatFormatting.LIGHT_PURPLE));
+        } else {
+            appendNetworkTooltip(stack, builder);
+        }
 
         CopiedStructure structure = stack.get(ModDataComponents.COPIED_STRUCTURE);
         if (structure != null) {
@@ -408,7 +431,7 @@ public class NetPasteToolItem extends Item {
         stack.remove(ModDataComponents.SELECTION_START.get());
         stack.remove(ModDataComponents.PASTE_ROTATION.get());
         stack.set(ModDataComponents.COPIED_STRUCTURE.get(), structure);
-        if (!level.isClientSide()) {
+        if (!level.isClientSide() && !isCreativeTool(stack)) {
             AutocraftQueueManager.clearPassiveWatches(player.getUUID());
         }
 
@@ -423,7 +446,7 @@ public class NetPasteToolItem extends Item {
         boolean removedStart = stack.remove(ModDataComponents.SELECTION_START.get()) != null;
         boolean removedStructure = stack.remove(ModDataComponents.COPIED_STRUCTURE.get()) != null;
         stack.remove(ModDataComponents.PASTE_ROTATION.get());
-        AutocraftQueueManager.CancelResult cancelResult = !player.level().isClientSide()
+        AutocraftQueueManager.CancelResult cancelResult = !player.level().isClientSide() && !isCreativeTool(stack)
                 ? AutocraftQueueManager.cancelPlayerQueues(player.getUUID())
                 : new AutocraftQueueManager.CancelResult(0, 0);
 
@@ -447,7 +470,12 @@ public class NetPasteToolItem extends Item {
         }
     }
 
-    static void handleOffhandSchematicShiftClear(Player player) {
+    static void handleOffhandSchematicShiftClear(Player player, ItemStack toolStack) {
+        if (isCreativeTool(toolStack)) {
+            player.sendOverlayMessage(Component.translatable("message.netpaste.schematic.offhand_clear_hint")
+                    .withStyle(ChatFormatting.GRAY));
+            return;
+        }
         AutocraftQueueManager.CancelResult cancelResult = !player.level().isClientSide()
                 ? AutocraftQueueManager.cancelPlayerQueues(player.getUUID())
                 : new AutocraftQueueManager.CancelResult(0, 0);
@@ -513,7 +541,9 @@ public class NetPasteToolItem extends Item {
             toolStack.set(ModDataComponents.PASTE_ROTATION.get(), rotation);
         }
         if (!player.level().isClientSide()) {
-            AutocraftQueueManager.clearPassiveWatches(player.getUUID());
+            if (!isCreativeTool(toolStack)) {
+                AutocraftQueueManager.clearPassiveWatches(player.getUUID());
+            }
             MaterialPreviewService.clearPlayerCooldown(player.getUUID());
         }
     }
@@ -536,11 +566,11 @@ public class NetPasteToolItem extends Item {
      */
     public static ItemStack findHeldTool(Player player) {
         ItemStack mainHand = player.getMainHandItem();
-        if (mainHand.is(ModItems.NETPASTE_TOOL)) {
+        if (isTool(mainHand)) {
             return mainHand;
         }
         ItemStack offhand = player.getOffhandItem();
-        if (offhand.is(ModItems.NETPASTE_TOOL)) {
+        if (isTool(offhand)) {
             return offhand;
         }
         return ItemStack.EMPTY;
@@ -556,10 +586,10 @@ public class NetPasteToolItem extends Item {
 
         ItemStack tool;
         ItemStack other;
-        if (mainHand.is(ModItems.NETPASTE_TOOL)) {
+        if (isTool(mainHand)) {
             tool = mainHand;
             other = offhand;
-        } else if (offhand.is(ModItems.NETPASTE_TOOL)) {
+        } else if (isTool(offhand)) {
             tool = offhand;
             other = mainHand;
         } else {

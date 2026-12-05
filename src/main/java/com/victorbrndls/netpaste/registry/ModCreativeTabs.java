@@ -19,6 +19,7 @@ public final class ModCreativeTabs {
                     .icon(() -> new ItemStack(ModItems.NETPASTE_TOOL.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.NETPASTE_TOOL.get());
+                        output.accept(ModItems.CREATIVE_NETPASTE_TOOL.get());
                         output.accept(ModItems.SCHEMATIC.get());
                     })
                     .build());

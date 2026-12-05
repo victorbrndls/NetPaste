@@ -67,7 +67,7 @@ public final class MaterialPreviewService {
         }
 
         NetPasteToolItem.ActiveStructure active = NetPasteToolItem.resolveActiveStructure(player);
-        if (active == null) {
+        if (active == null || NetPasteToolItem.isCreativeTool(active.toolStack())) {
             return;
         }
 
